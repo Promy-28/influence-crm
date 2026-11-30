@@ -33,3 +33,9 @@ Use Node 24 (the tested development/CI line), `npm ci`, and a local `.env.local`
 ### Apify review covers
 
 Apify ingestion saves covers for pending cards using the post image URLs already present in the profile results, with public post lookup as a fallback. Covers live in the private creator-tiktok-covers bucket and are keyed by post ID. Cover failures do not reject the creator. Opening an older card can still retry missing covers. The cover step does not start an Apify run.
+
+## Apify spend limit
+
+All Creator Hub Actor starts must reserve their full pay-per-event cap in the shared database before POSTing to Apify. The cap is USD 2 per New York calendar day. Reservations are not refunded, including on ambiguous network errors. Actors with additional usage billing or without a verified pay-per-event price are blocked. Actor runs request a 300-second timeout, and new reservations close at 23:45 New York time. The limit covers launches from this hub only. Apify Console and other API clients require separate account controls.
+
+When automatic search is enabled, the tick attempts one discovery run a day on one platform (Instagram first when enabled), with one query and at most 30 requested results. Automatic profile scraping is disabled. Keep search_mode off and the monthly budget at zero until the owner authorizes a live test. Verify the reservation table, Apify run receipts and unique usable creators before restarting routine collection. For rollback, first return both settings to off/zero and retain the ledger for reconciliation. This migration adds a new table and function without rewriting existing data.
