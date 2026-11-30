@@ -28,19 +28,19 @@ async function pickQueries(platform: string, n: number) {
   return rows.sort((a, b) => score(b) - score(a)).slice(0, n);
 }
 
-export async function startDiscovery(platform: "tiktok" | "instagram", s?: Settings, opts: { queryIds?: string[]; manual?: boolean; gapMin?: number } = {}) {
+export async function startDiscovery(platform: "tiktok" | "instagram", s?: Settings, opts: { queryIds?: string[]; manual?: boolean; gapMin?: number; automatic?: boolean } = {}) {
   s = s ?? (await getSettings());
   const spent = await monthSpend();
   if (spent >= s.apify_month_budget) return { skipped: `бюджет Apify на месяц исчерпан ($${spent.toFixed(2)})` };
   // Automatic searches keep a gap per platform (90 min, 30 on the weekly search day): each run costs ~$0.5.
-  if (!opts.queryIds?.length && !opts.manual) {
+  if (!opts.queryIds?.length && !opts.manual && !opts.automatic) {
     const { data: last } = await db.from("runs").select("started_at").eq("platform", platform).eq("stage", "discover").order("started_at", { ascending: false }).limit(1).maybeSingle();
     const gap = opts.gapMin ?? 90;
     if (last && Date.now() - new Date(last.started_at).getTime() < gap * 6e4) return { skipped: `прошлый поиск был меньше ${gap} минут назад` };
   }
-  const qs = opts.queryIds?.length ? ((await db.from("queries").select("id,kind,value").in("id", opts.queryIds)).data ?? []) : await pickQueries(platform, s.queries_per_run);
+  const qs = opts.queryIds?.length ? ((await db.from("queries").select("id,kind,value").in("id", opts.queryIds)).data ?? []) : await pickQueries(platform, opts.automatic ? 1 : s.queries_per_run);
   if (!qs.length) return { skipped: "все поиски дали ноль новых, отдыхают 3 дня: добавь хэштеги на странице Поиск" };
-  const per = s.results_per_query;
+  const per = opts.automatic ? Math.min(30, s.results_per_query) : s.results_per_query;
   const tags = qs.filter((q) => q.kind === "hashtag").map((q) => q.value), search = qs.filter((q) => q.kind === "search").map((q) => q.value);
   const actor = platform === "tiktok" ? s.tiktok_actor : s.ig_discover_actor;
   const input = platform === "tiktok"
@@ -49,7 +49,7 @@ export async function startDiscovery(platform: "tiktok" | "instagram", s?: Setti
   const rows = per * qs.length;
   const { data: run } = await db.from("runs").insert({ platform, stage: "discover", actor, input, query_ids: qs.map((q) => q.id) }).select("id").single();
   try {
-    const a = await startActor(actor, input, run!.id, Math.min(capFor(rows), s.apify_month_budget - spent), rows);
+    const a = await startActor(actor, input, run!.id, Math.min(capFor(rows), s.apify_month_budget - spent), rows, opts.automatic);
     await db.from("runs").update({ apify_run_id: a.id }).eq("id", run!.id);
     for (const q of qs) await db.from("queries").update({ last_run_at: new Date().toISOString() }).eq("id", q.id);
     await log("search_started", `Поиск ${platform}: ${qs.map((q) => (q.kind === "hashtag" ? "#" : "") + q.value).join(", ")}`, null, null, "Поиск");
