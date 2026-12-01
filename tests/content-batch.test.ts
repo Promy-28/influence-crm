@@ -153,3 +153,26 @@ test('validateThreadsPost checks the account, the id and the text',()=>{
  assert.throws(()=>validateThreadsPost({...ok,external_id:'bad id'},[acct(1)]));
  assert.throws(()=>validateThreadsPost({...ok,text:'ask @someone'},[acct(1)]),/@mention/);
 });
+const resumed=(state:Batch['state'],postState:string)=>{
+ const m=make([acct(1)]);
+ m.s.batch={day:DAY,state,apifyRunId:'run1',queries:[],note:null};
+ const id='daily:2026-12-01:threads:a1';
+ m.s.posts.set(id,{externalId:id,day:DAY,accountId:'a1',handle:'h1',sourceUrl:'https://threads.net/p/0',text:TEXTS[0],form:'question',state:postState,error:null});
+ return {...m,id};
+};
+test('a batch interrupted after writing still submits its posts',async()=>{
+ const {s,deps,id}=resumed('writing','prepared');
+ await run(deps,3);
+ assert.deepEqual(s.submits,[id]);assert.equal(s.posts.get(id)?.state,'awaiting_approval');assert.equal(s.batch?.state,'done');
+});
+test('a post left in sending is found before any resend',async()=>{
+ const {s,deps,id}=resumed('submitting','sending');s.farm.set(id,'awaiting_approval');
+ const r=await advance(deps);
+ assert.deepEqual(s.finds,[id]);assert.equal(s.submits.length,0);assert.equal(s.posts.get(id)?.state,'awaiting_approval');assert.equal(r.state,'done');
+});
+test('find throwing leaves the post uncertain without a submit',async()=>{
+ const {s,deps,id}=resumed('submitting','sending');
+ deps.find=async()=>{throw Error('farm unreachable');};
+ const r=await advance(deps);
+ assert.equal(s.submits.length,0);assert.equal(s.posts.get(id)?.state,'uncertain');assert.equal(s.posts.get(id)?.error,'farm unreachable');assert.equal(r.state,'submitting');
+});
