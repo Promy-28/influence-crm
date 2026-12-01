@@ -41,3 +41,7 @@ Plans persist encrypted through existing promy_bot_records (`farm:plan:<id>`; la
 CAS lease prevents concurrent submissions; the server saves before contacting FARM and after each result. On uncertain acceptance the batch stops, and a later explicit resume reads `/posts/<external_id>` before any retry, including when the scheduled date passed. Missing, expired schedules are not silently moved to now. Duplicate retries preserve exact provider payload. A partial/error plan stays visible; no automatic retry loop or new ID is used. Plans are immutable after saving; edits require a new reviewed plan. Prior accepted FARM posts must be managed in FARM, not assumed cancelled by a new plan.
 
 Fixture tests exercise 30 items in five chunks, no duplicate accepted sends, CAS conflicts, fresh account restrictions, ambiguous acceptance reconciliation and missed schedules. Real publishing and warmup mutations are not development tests.
+
+## Daily Threads batch (schema only so far)
+
+The daily Threads content batch shares the FARM partner API and its approval queue; nothing is published without FARM's human approval. Its settings, the `content_*` tables and the `content-batch` pg_cron job (every five minutes, inert while `content_cron_url` is empty) are described in `docs/CONFIGURATION.md`. Rollback: set `content_batch_enabled` false and run `select cron.unschedule('content-batch')`; submitted posts must be managed in FARM.
