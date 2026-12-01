@@ -1,0 +1,60 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {writeDrafts,writerPrompt} from '../src/lib/content/writer.ts';
+import type {Candidate} from '../src/lib/content/sources.ts';
+const cand=(i:number,text?:string):Candidate=>({origin:'threads_search',query:'q',author:`a${i}`,postedAt:null,url:`https://x/${i}`,text:text??`Source number ${i} talks about creator pricing and brand outreach habits ${'zq'.repeat(i)}`,metrics:{}});
+const cands=[1,2,3,4,5,6].map(i=>cand(i));
+const WORDS=['alpha pricing models','budget for samples','negotiating usage rights','editing workflow tools','posting cadence worth','handling revisions politely'];
+const ok=(i:number)=>({sourceUrl:`https://x/${i}`,text:`What do you think about ${WORDS[i-1]}? Curious how others handle it.`,form:'question'});
+test('drops drafts with unknown source or broken rules, retries once',async()=>{
+ let calls=0;
+ const ai=async()=>(++calls===1?{drafts:[ok(1),{...ok(2),sourceUrl:'https://x/unknown'},{...ok(3),text:'link in bio'}]}:{drafts:[ok(4),ok(5)]});
+ const d=await writeDrafts(cands,3,ai);
+ assert.equal(calls,2);assert.equal(d.length,3);
+});
+test('never more than two calls',async()=>{
+ let calls=0;const d=await writeDrafts(cands,3,async()=>(++calls,{drafts:[]}));
+ assert.equal(calls,2);assert.equal(d.length,0);
+});
+test('prompt carries the rules',()=>{
+ const p=writerPrompt(cands,3);
+ assert.match(p.system,/500 characters/);assert.match(p.system,/first.person/i);assert.match(p.system,/JSON/);
+ const u=p.user;assert.match(u,/https:\/\/x\/1/);assert.match(u,/3/);
+});
+test('source near-copy is dropped',async()=>{
+ const src=cand(1,'Brands ghost creators after a good call and it happens far too often lately');
+ const d=await writeDrafts([src],1,async()=>({drafts:[{sourceUrl:src.url,text:src.text+'!',form:'observation'}]}));
+ assert.equal(d.length,0);
+});
+test('duplicate sourceUrl dropped',async()=>{
+ const d=await writeDrafts(cands,2,async()=>({drafts:[ok(1),{...ok(2),sourceUrl:'https://x/1'}]}));
+ assert.equal(d.length,1);
+});
+test('near-repeat of accepted draft dropped',async()=>{
+ const d=await writeDrafts(cands,2,async()=>({drafts:[ok(1),{...ok(1),sourceUrl:'https://x/2'}]}));
+ assert.equal(d.length,1);
+});
+test('garbage shape yields [] without throwing',async()=>{
+ for(const r of [{},{drafts:'x'},null,'str',{drafts:[null,1,'a',{}]}]){
+  assert.deepEqual(await writeDrafts(cands,2,async()=>r),[]);
+ }
+});
+test('unknown form dropped and text trimmed',async()=>{
+ const d=await writeDrafts(cands,2,async()=>({drafts:[{...ok(1),form:'poem'},{...ok(2),text:`  ${ok(2).text}  `}]}));
+ assert.equal(d.length,1);assert.equal(d[0].text,ok(2).text);
+});
+test('at most count returned',async()=>{
+ const d=await writeDrafts(cands,2,async()=>({drafts:[ok(1),ok(2),ok(3),ok(4)]}));
+ assert.equal(d.length,2);
+});
+test('second call asks for the missing number and lists only unused candidates',async()=>{
+ const users:string[]=[];
+ const ai=async(_s:string,u:string)=>(users.push(u),users.length===1?{drafts:[ok(1),ok(2)]}:{drafts:[ok(3)]});
+ const d=await writeDrafts(cands,3,ai);
+ assert.equal(d.length,3);
+ assert.match(users[1],/https:\/\/x\/3/);
+ assert.doesNotMatch(users[1],/https:\/\/x\/1"/);assert.doesNotMatch(users[1],/https:\/\/x\/2"/);
+});
+test('ai errors are rethrown',async()=>{
+ await assert.rejects(writeDrafts(cands,2,async()=>{throw new Error('boom');}),/boom/);
+});
