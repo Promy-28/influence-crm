@@ -16,6 +16,9 @@ import { shortReason } from "./redact.ts";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 
+const OPEN_STATES = ["awaiting_approval", "approved", "queued", "running", "draft", "uncertain", "sending"];
+const shiftDay = (day: string, days: number) => new Date(Date.parse(day + "T00:00:00Z") + days * 864e5).toISOString().slice(0, 10);
+
 export const contentTickToken = () => createHmac("sha256", process.env.SESSION_SECRET!).update("content-tick").digest("hex").slice(0, 32);
 
 export function safeError(e: unknown): string {
@@ -68,11 +71,11 @@ export function buildDeps(): BatchDeps {
     sheet: () => loadSheetCandidates(),
     async saveSources(day, c) {
       if (!c.length) return;
-      const rows = c.map((x) => ({ day, origin: x.origin, query: x.query, author: x.author, posted_at: x.postedAt, url: x.url, text: x.text, metrics: x.metrics }));
-      await db.from("content_sources").upsert(rows, { onConflict: "url", ignoreDuplicates: true });
+      const byUrl = new Map(c.map((x) => [x.url, { day, origin: x.origin, query: x.query, author: x.author, posted_at: x.postedAt, url: x.url, text: x.text, metrics: x.metrics }]));
+      await db.from("content_sources").upsert([...byUrl.values()], { onConflict: "url" });
     },
     async sources(day) {
-      const { data } = await db.from("content_sources").select("origin,query,author,posted_at,url,text,metrics").eq("day", day).throwOnError();
+      const { data } = await db.from("content_sources").select("origin,query,author,posted_at,url,text,metrics").gte("day", shiftDay(day, -14)).lte("day", day).throwOnError();
       return (data ?? []).map(toCandidate);
     },
     async write(c, n) {
@@ -95,6 +98,11 @@ export function buildDeps(): BatchDeps {
     async find(id) {
       try { return await farmRequest<{ state: string }>("/posts/" + id); }
       catch (e) { if (e instanceof FarmHttpError && e.status === 404) return null; throw e; }
+    },
+    async openPosts(sinceDay, limit) {
+      const { data } = await db.from("content_posts").select("*,source:content_sources(url)").in("state", OPEN_STATES).gte("day", sinceDay)
+        .order("day").order("updated_at").limit(limit).throwOnError();
+      return (data ?? []).map(toPost);
     },
   };
 }

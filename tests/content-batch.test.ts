@@ -46,6 +46,7 @@ function make(accounts:FarmAccount[],fx:Omit<Partial<BatchDeps>,keyof Fixture>&F
   savePost:async(p)=>{s.posts.set(p.externalId,structuredClone(p));},
   submit:async(b)=>{s.submits.push(b.external_id);s.farm.set(b.external_id,'awaiting_approval');return {state:'awaiting_approval'};},
   find:async(id)=>{s.finds.push(id);const st=s.farm.get(id);return st?{state:st}:null;},
+  openPosts:async(since,limit)=>[...s.posts.values()].filter(p=>p.day>=since&&OPEN.includes(p.state)).sort((a,b)=>a.day.localeCompare(b.day)).slice(0,limit).map(p=>structuredClone(p)),
   ...over,
  };
  return {s,deps};
@@ -55,19 +56,22 @@ async function run(deps:BatchDeps,max=20){
  for(let i=0;i<max;i++){const r=await advance(deps);dids.push(r.did);if(r.state==='done')break;}
  return dids;
 }
+const OPEN=['awaiting_approval','approved','queued','running','draft','uncertain','sending'];
 const byState=(s:{posts:Map<string,ContentPost>},state:string)=>[...s.posts.values()].filter(p=>p.state===state);
 
-test('idle when disabled',async()=>{
+test('disabled when off',async()=>{
  const {s,deps}=make([acct(1)],{settings:async()=>({enabled:false,hourNy:9})});
- assert.equal((await advance(deps)).did,'idle');assert.equal(s.claims,0);
+ assert.equal((await advance(deps)).did,'disabled');assert.equal(s.claims,0);
 });
 test('idle before the hour',async()=>{
  const {s,deps}=make([acct(1)],{settings:async()=>({enabled:true,hourNy:16})});
  const r=await advance(deps);assert.equal(r.did,'idle');assert.equal(r.day,DAY);assert.equal(s.claims,0);
 });
-test('force ignores the hour and the enabled flag',async()=>{
- const {s,deps}=make([acct(1)],{settings:async()=>({enabled:false,hourNy:23})});
+test('force ignores the hour but not the enabled flag',async()=>{
+ const {s,deps}=make([acct(1)],{settings:async()=>({enabled:true,hourNy:23})});
  const r=await advance(deps,{force:true});assert.equal(r.did,'collect_started');assert.equal(s.claims,1);
+ const off=make([acct(1)],{settings:async()=>({enabled:false,hourNy:0})});
+ assert.equal((await advance(off.deps,{force:true})).did,'disabled');assert.equal(off.s.claims,0);
 });
 test('lease blocks a second tick',async()=>{
  const {s,deps}=make([acct(1)]);s.leased=true;
@@ -175,4 +179,48 @@ test('find throwing leaves the post uncertain without a submit',async()=>{
  deps.find=async()=>{throw Error('farm unreachable');};
  const r=await advance(deps);
  assert.equal(s.submits.length,0);assert.equal(s.posts.get(id)?.state,'uncertain');assert.equal(s.posts.get(id)?.error,'farm unreachable');assert.equal(r.state,'submitting');
+});
+test('a writer crash before the rows are saved never buys a second write',async()=>{
+ let writes=0,crashed=false;
+ const {s,deps}=make([acct(1),acct(2)]);
+ const write=deps.write,savePost=deps.savePost;
+ deps.write=async(c,n)=>{writes++;return write(c,n);};
+ deps.savePost=async(p)=>{if(writes&&!crashed){crashed=true;throw Error('process killed');}return savePost(p);};
+ await advance(deps);await advance(deps);
+ await assert.rejects(advance(deps),/process killed/);
+ assert.equal(s.batch?.state,'writing');
+ await run(deps);
+ assert.equal(writes,1);assert.equal(s.submits.length,0);assert.equal(s.batch?.state,'done');
+ assert.deepEqual(byState(s,'skipped').map(p=>p.error),['writer interrupted','writer interrupted']);
+});
+test('a broken sheet is noted and the day goes on',async()=>{
+ const {s,deps}=make([acct(1)]);
+ deps.sheet=async()=>{throw Error('Sheet unavailable: 500 <html>https://docs.google.com/x?key=abc</html>');};
+ await advance(deps);const r=await advance(deps);
+ assert.equal(r.state,'writing');assert.equal(s.batch?.note,'Sheet unavailable');assert.equal(s.sources.get(DAY)?.length,10);
+ await run(deps);assert.equal(byState(s,'awaiting_approval').length,1);
+ const both=make([acct(1)],{refused:'apify budget spent'});
+ both.deps.sheet=async()=>{throw Error('Sheet larger than 2 MB');};
+ const b=await advance(both.deps);
+ assert.equal(b.state,'writing');assert.equal(both.s.batch?.note,'apify budget spent; Sheet larger than 2 MB');
+});
+test('a done batch refreshes FARM states of open posts',async()=>{
+ const {s,deps,id}=resumed('done','awaiting_approval');s.farm.set(id,'delivered');
+ const old='daily:2026-11-28:threads:a1';
+ s.posts.set(old,{externalId:old,day:'2026-11-28',accountId:'a1',handle:'h1',sourceUrl:null,text:TEXTS[1],form:'tip',state:'queued',error:null});
+ const r=await advance(deps);
+ assert.equal(r.did,'done');assert.equal(s.submits.length,0);
+ assert.equal(s.posts.get(id)?.state,'delivered');assert.equal(s.posts.get(old)?.state,'queued');
+});
+test('refresh errors never fail the tick',async()=>{
+ const {s,deps,id}=resumed('done','awaiting_approval');
+ deps.find=async()=>{throw Error('farm unreachable');};
+ assert.equal((await advance(deps)).did,'done');assert.equal(s.posts.get(id)?.state,'awaiting_approval');
+ deps.openPosts=async()=>{throw Error('db down');};
+ assert.equal((await advance(deps)).did,'done');
+});
+test('refresh reads at most ten posts',async()=>{
+ const {s,deps}=resumed('done','delivered');
+ for(let i=0;i<14;i++){const id=`daily:2026-11-2${i%5+5}:threads:b${i}`;s.posts.set(id,{externalId:id,day:`2026-11-2${i%5+5}`,accountId:`b${i}`,handle:'h',sourceUrl:null,text:'t',form:'tip',state:'approved',error:null});}
+ await advance(deps);assert.equal(s.finds.length,10);
 });

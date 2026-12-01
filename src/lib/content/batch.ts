@@ -1,5 +1,6 @@
 import {validateThreadsPost,type FarmAccount} from '../farm-contract.ts';
 import {assign,type HistoryPost,type Slot} from './assign.ts';
+import {shortReason} from './redact.ts';
 import {pickQueries,targetDay} from './rotation.ts';
 import {parseThreadsItems,rankCandidates,type Candidate} from './sources.ts';
 import type {Draft} from './writer.ts';
@@ -26,10 +27,12 @@ export type BatchDeps={
  savePost(p:ContentPost):Promise<void>;
  submit(body:Body):Promise<{state:string}>;
  find(externalId:string):Promise<{state:string}|null>;
+ openPosts(sinceDay:string,limit:number):Promise<ContentPost[]>;
 };
 
 const LEASE_MS=300000;
 const PER_CALL=6;
+const REFRESH_CAP=10;
 const ELIGIBLE=['warming','ready','live'];
 const PENDING=['sending','uncertain'];
 const SKIP_STATUS=[404,409,422];
@@ -42,16 +45,27 @@ export const externalIdFor=(day:string,accountId:string)=>`daily:${day}:threads:
 
 export async function advance(deps:BatchDeps,opts:{force?:boolean}={}):Promise<{day:string;state:string;did:string}>{
  const now=deps.now(),day=targetDay(now);
- if(!opts.force){
-  const s=await deps.settings();
-  if(!s.enabled||nyHour(now)<s.hourNy)return {day,state:'idle',did:'idle'};
- }
+ const s=await deps.settings();
+ if(!s.enabled)return {day,state:'idle',did:'disabled'};
+ if(!opts.force&&nyHour(now)<s.hourNy)return {day,state:'idle',did:'idle'};
  const batch=await deps.claim(day,LEASE_MS);
  if(!batch)return {day,state:'leased',did:'leased'};
  try{
   const did=await step(deps,batch,now);
+  await refresh(deps,day,did==='done'?null:day);
   return {day,state:batch.state,did};
  }finally{await deps.release(day);}
+}
+
+async function refresh(deps:BatchDeps,day:string,skipDay:string|null):Promise<void>{
+ let open:ContentPost[];
+ try{open=await deps.openPosts(shiftDay(day,-7),REFRESH_CAP);}catch{return;}
+ for(const p of open.filter(x=>x.day!==skipDay).slice(0,REFRESH_CAP)){
+  try{
+   const found=await deps.find(p.externalId);
+   if(found&&found.state!==p.state){p.state=found.state;await deps.savePost(p);}
+  }catch{}
+ }
 }
 
 async function moveTo(deps:BatchDeps,b:Batch,state:Batch['state']){b.state=state;await deps.save(b);}
@@ -65,7 +79,10 @@ async function step(deps:BatchDeps,b:Batch,now:Date):Promise<string>{
 
 async function fallBack(deps:BatchDeps,b:Batch,note:string|null,parsed:Candidate[]):Promise<string>{
  if(note!==null)b.note=note;
- await deps.saveSources(b.day,[...parsed,...await deps.sheet()]);
+ let sheet:Candidate[]=[];
+ try{sheet=await deps.sheet();}
+ catch(e){const reason=shortReason(message(e),'Sheet');b.note=b.note?`${b.note}; ${reason}`:reason;}
+ await deps.saveSources(b.day,[...parsed,...sheet]);
  await moveTo(deps,b,'writing');
  return 'collected';
 }
@@ -97,6 +114,7 @@ async function write(deps:BatchDeps,b:Batch,now:Date):Promise<string>{
  if(!sources.length)rows=slots.map(s=>row(s,{error:'no sources'}));
  else{
   const ranked=rankCandidates(sources,now);
+  for(const s of slots)await deps.savePost(row(s,{error:'writer interrupted'}));
   let drafts:Draft[]|null=null,failure='';
   try{drafts=await deps.write(ranked,Math.min(2*slots.length,sources.length));}catch(e){failure='writer failed: '+message(e);}
   if(!drafts)rows=slots.map(s=>row(s,{error:failure}));

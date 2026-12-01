@@ -36,6 +36,8 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => null);
     if (body?.action !== "build_now" || body?.confirmed !== true) return NextResponse.json({ error: "Нужно подтверждение" }, { status: 400 });
     if (!farmConfigured()) return NextResponse.json({ error: "FARM не подключён: добавь четыре серверные переменные в Vercel → influence-crm" }, { status: 500 });
-    return NextResponse.json(await advance(buildDeps(), { force: true }), { headers });
+    const r = await advance(buildDeps(), { force: true });
+    if (r.did === "disabled") return NextResponse.json({ error: "Партия выключена: включи content_batch_enabled" }, { status: 409 });
+    return NextResponse.json(r, { headers });
   } catch (e) { return NextResponse.json({ error: safeError(e) }, { status: 500 }); }
 }

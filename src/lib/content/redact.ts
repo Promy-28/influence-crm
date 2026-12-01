@@ -5,7 +5,7 @@ export function scrub(text: string): string {
   return text.replace(/sk-[A-Za-z0-9_*.-]+/g, "[redacted]").replace(/bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 200);
 }
 
-export function shortReason(raw: string, provider: "OpenAI" | "Apify"): string {
+export function shortReason(raw: string, provider: "OpenAI" | "Apify" | "Sheet"): string {
   const text = raw.replace(/^\d{4}-\d{2}-\d{2}:\s*/, "");
   const m = PROVIDER.exec(text);
   if (m) return `${m[1]} ${m[2]}`;

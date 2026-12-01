@@ -6,6 +6,8 @@ type Post={external_id:string;day:string;handle:string;text:string;state:string;
 type Batch={day:string;state:string;queries:string[]|null;note:string|null;sources:number;posts:Post[]};
 const states:Record<string,string>={...postStates,prepared:'Подготовлен',skipped:'Пропущен',sending:'Отправляется'};
 const batchStates:Record<string,string>={collecting:'Сбор источников',writing:'Написание',submitting:'Отправка в FARM',done:'Готово'};
+const didText:Record<string,string>={collect_started:'сбор запущен',collecting:'сбор ещё идёт',collected:'источники собраны',written:'тексты написаны',done:'партия готова',leased:'шаг уже выполняется',disabled:'партия выключена',idle:'ещё не время'};
+const didLabel=(d:string)=>d.startsWith('submitted:')?'отправлено в FARM: '+d.slice(10):didText[d]||d;
 async function api(body?:unknown){const r=await fetch('/api/content/batch',body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});if(!r.headers.get('content-type')?.includes('application/json'))throw Error('Нужно снова войти в хаб');const j=await r.json();if(!r.ok)throw Error(j.error);return j;}
 export default function ThreadsDailyBatch(){
  const [batches,setBatches]=useState<Batch[]|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -14,7 +16,7 @@ export default function ThreadsDailyBatch(){
  async function build(){
   if(!window.confirm('Собрать партию сейчас? Тексты уйдут в FARM на одобрение, ничего не публикуется без человека.'))return;
   setBusy(true);setError('');setMessage('');
-  try{const r=await api({action:'build_now',confirmed:true});setMessage('День '+r.day+' · '+r.did);await load();}catch(e){setError(e instanceof Error?e.message:'Не удалось собрать партию');}finally{setBusy(false);}
+  try{const r=await api({action:'build_now',confirmed:true});setMessage('День '+r.day+' · '+didLabel(r.did));await load();}catch(e){setError(e instanceof Error?e.message:'Не удалось собрать партию');}finally{setBusy(false);}
  }
  return <section className="panel farm-section"><h2>Ежедневная партия Threads</h2>
  <p className="muted">Один пост на аккаунт в день. Тексты уходят в FARM и ждут одобрения человеком: <a href="https://farm.promy.io/approvals" target="_blank" rel="noreferrer">farm.promy.io/approvals ↗</a></p>

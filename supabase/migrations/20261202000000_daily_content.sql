@@ -84,6 +84,7 @@ create extension if not exists pg_net;
 create or replace function public.content_batch_wake() returns void language plpgsql security definer set search_path = public as $$
 declare u text;
 begin
+  if not exists (select 1 from settings where key = 'content_batch_enabled' and value = 'true'::jsonb) then return; end if;
   select value #>> '{}' into u from settings where key = 'content_cron_url';
   if u is null or u = '' then return; end if;
   perform net.http_post(url := u, body := '{}'::jsonb, headers := '{"Content-Type":"application/json"}'::jsonb, timeout_milliseconds := 5000);
