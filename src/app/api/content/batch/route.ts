@@ -6,6 +6,7 @@ import { farmConfigured } from "@/lib/farm-server";
 import { advance } from "@/lib/content/batch";
 import { buildDeps, safeError } from "@/lib/content/deps-server";
 import { targetDay } from "@/lib/content/rotation";
+import { scrub } from "@/lib/content/redact";
 export const maxDuration = 120;
 export const dynamic = "force-dynamic";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,14 +18,14 @@ export async function GET() {
   try {
     const since = targetDay(new Date(Date.now() - 14 * 864e5));
     const [b, p, s] = await Promise.all([
-      db.from("content_batches").select("day,state,queries,note,updated_at").gte("day", since).order("day", { ascending: false }),
-      db.from("content_posts").select("external_id,day,account_id,handle,text,form,state,error,farm_state,source:content_sources(url)").gte("day", since).order("handle"),
-      db.from("content_sources").select("day").gte("day", since).limit(5000),
+      db.from("content_batches").select("day,state,queries,note,updated_at").gte("day", since).order("day", { ascending: false }).throwOnError(),
+      db.from("content_posts").select("external_id,day,account_id,handle,text,form,state,error,farm_state,source:content_sources(url)").gte("day", since).order("handle").throwOnError(),
+      db.from("content_sources").select("day").gte("day", since).limit(5000).throwOnError(),
     ]);
     const counts = new Map<string, number>();
     for (const r of s.data ?? []) counts.set(r.day, (counts.get(r.day) ?? 0) + 1);
-    const posts = (p.data ?? []).map((r: Row) => ({ ...r, source: undefined, source_url: r.source?.url ?? null }));
-    const batches = (b.data ?? []).map((r: Row) => ({ ...r, sources: counts.get(r.day) ?? 0, posts: posts.filter((x: Row) => x.day === r.day) }));
+    const posts = (p.data ?? []).map((r: Row) => ({ ...r, source: undefined, source_url: r.source?.url ?? null, error: r.error ? scrub(String(r.error)) : null }));
+    const batches = (b.data ?? []).map((r: Row) => ({ ...r, note: r.note ? scrub(String(r.note)) : null, sources: counts.get(r.day) ?? 0, posts: posts.filter((x: Row) => x.day === r.day) }));
     return NextResponse.json({ batches }, { headers });
   } catch (e) { return NextResponse.json({ error: safeError(e) }, { status: 500 }); }
 }

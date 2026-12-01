@@ -11,6 +11,7 @@ import { targetDay } from "./rotation.ts";
 import type { Candidate } from "./sources.ts";
 import { collectedItems, loadSheetCandidates, startThreadsCollection } from "./sources-server";
 import { writeDrafts } from "./writer.ts";
+import { shortReason } from "./redact.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -47,18 +48,18 @@ export function buildDeps(): BatchDeps {
     },
     accounts: () => farmRequest<FarmAccount[]>("/accounts"),
     async history(sinceDay) {
-      const { data } = await db.from("content_posts").select("account_id,day,text,source:content_sources(url)").gte("day", sinceDay).neq("state", "skipped");
+      const { data } = await db.from("content_posts").select("account_id,day,text,source:content_sources(url)").gte("day", sinceDay).neq("state", "skipped").throwOnError();
       const own: HistoryPost[] = (data ?? []).map((r: Row) => ({ accountId: r.account_id, day: r.day, text: r.text, sourceUrl: r.source?.url ?? null }));
       const farm = (await farmRequest<FarmPost[]>("/posts?limit=50&offset=0")).filter((p) => p.platform === "threads");
       return [...own, ...farm.map((p) => ({ accountId: p.account_id, day: targetDay(new Date(p.created_at)), text: p.text, sourceUrl: null }))];
     },
     async recentQueries(sinceDay) {
-      const { data } = await db.from("content_batches").select("day,queries").gte("day", sinceDay);
+      const { data } = await db.from("content_batches").select("day,queries").gte("day", sinceDay).throwOnError();
       return (data ?? []).flatMap((r: Row) => ((r.queries ?? []) as string[]).map((query) => ({ day: r.day as string, query })));
     },
     async startCollection(day, queries) {
       const r = await startThreadsCollection(day, queries);
-      return "refused" in r ? { refused: r.refused } : { apifyRunId: r.apifyRunId };
+      return "refused" in r ? { refused: shortReason(r.refused, "Apify") } : { apifyRunId: r.apifyRunId };
     },
     async collected(id) {
       const r = await collectedItems(id);
@@ -71,18 +72,21 @@ export function buildDeps(): BatchDeps {
       await db.from("content_sources").upsert(rows, { onConflict: "url", ignoreDuplicates: true });
     },
     async sources(day) {
-      const { data } = await db.from("content_sources").select("origin,query,author,posted_at,url,text,metrics").eq("day", day);
+      const { data } = await db.from("content_sources").select("origin,query,author,posted_at,url,text,metrics").eq("day", day).throwOnError();
       return (data ?? []).map(toCandidate);
     },
-    write: (c, n) => writeDrafts(c, n, (s, u) => aiJson(s, u, { model: "write", temperature: 0.8 })),
+    async write(c, n) {
+      try { return await writeDrafts(c, n, (s, u) => aiJson(s, u, { model: "write", temperature: 0.8 })); }
+      catch (e) { throw new Error(shortReason(e instanceof Error ? e.message : "", "OpenAI")); }
+    },
     async posts(day) {
-      const { data } = await db.from("content_posts").select("*,source:content_sources(url)").eq("day", day);
+      const { data } = await db.from("content_posts").select("*,source:content_sources(url)").eq("day", day).throwOnError();
       return (data ?? []).map(toPost);
     },
     async savePost(p) {
       let sourceId: string | null = null;
       if (p.sourceUrl) {
-        const { data } = await db.from("content_sources").select("id").eq("url", p.sourceUrl).maybeSingle();
+        const { data } = await db.from("content_sources").select("id").eq("url", p.sourceUrl).maybeSingle().throwOnError();
         sourceId = data?.id ?? null;
       }
       await db.from("content_posts").upsert({ external_id: p.externalId, day: p.day, account_id: p.accountId, handle: p.handle, source_id: sourceId, text: p.text, form: p.form, state: p.state, error: p.error, updated_at: new Date().toISOString() }, { onConflict: "external_id" });
