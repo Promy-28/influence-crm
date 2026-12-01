@@ -1,0 +1,26 @@
+export function normalize(s:string):string{
+ return s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+}
+function trigrams(s:string):Set<string>{
+ const out=new Set<string>();
+ for(let i=0;i+3<=s.length;i++)out.add(s.slice(i,i+3));
+ return out;
+}
+export function similarity(a:string,b:string):number{
+ const x=normalize(a),y=normalize(b);
+ if(x.length<3||y.length<3)return x===y?1:0;
+ const p=trigrams(x),q=trigrams(y);
+ let both=0;
+ for(const t of p)if(q.has(t))both++;
+ return both/(p.size+q.size-both);
+}
+export function isNearRepeat(a:string,b:string):boolean{return similarity(a,b)>=0.6;}
+export function threadsTextProblem(s:string):string|null{
+ if(!s.trim())return 'text is empty';
+ if([...s].length>500)return 'text is longer than 500 characters';
+ if(/https?:\/\/|www\.|\b[a-z0-9-]+\.(com|io|co|net|org|ly|me|app|shop|store|xyz)\b|link in (my )?bio|\bdm me\b/i.test(s))return 'text has a link or a link/DM call';
+ if(/(^|[^\w])@\w/.test(s))return 'text has an @mention';
+ if(/🧵|\b(steps?|thread|tips|takeaways?|points?|examples?|details|more)\s+(are\s+)?(below|👇)|👇|\bpart\s*\d\b|continued\s+below|\bhere (are|is) \d+/i.test(s))return 'text has a dangling promise';
+ if(/[$€£]\s?\d|\b\d[\d,.]*\s?k\s*(\/|a|per)\s*(month|mo|week|year)\b|\b\d[\d,.]*\s*(\/|per)\s*(video|post|reel)\b/i.test(s))return 'text has an earning claim with a number';
+ return null;
+}
