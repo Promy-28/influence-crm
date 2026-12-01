@@ -32,3 +32,18 @@ test('threadsTextProblem',()=>{
  assert.match(threadsTextProblem('I made $4k/month from UGC')!,/earning/);
  assert.match(threadsTextProblem('they pay 500 per video')!,/earning/);
 });
+test('earning claims with common phrasings are blocked',()=>{
+ for(const s of ['I charge 1k per video','1k/video','I make 4000 a month','500 dollars per video','10k a day','she earned $5k last month','they pulled 20k usd in a year'])
+  assert.match(threadsTextProblem(s)??'',/earning/,s);
+});
+test('plain prices and rate questions are allowed',()=>{
+ for(const s of ['Is $150 for 3 videos with usage rights fair?','Brands want usage rights for 12 months','net 60 is too long','charge 20% more for whitelisting','What do you charge for 3 videos, $150?','I post 3 a day'])
+  assert.equal(threadsTextProblem(s),null,s);
+});
+test('dangling promises with common phrasings are blocked',()=>{
+ for(const s of ["Here's what I learned:",'Part two tomorrow','part one is out','Here’s how it works','Rates (1/5)','Stay tuned','More in the comments','Here are 5 tips','details below'])
+  assert.match(threadsTextProblem(s)??'',/promise/,s);
+});
+test('harmless "here is one" text is allowed',()=>{
+ assert.equal(threadsTextProblem('Here is 1 thing I learned about pitching'),null);
+});
