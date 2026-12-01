@@ -42,6 +42,14 @@ CAS lease prevents concurrent submissions; the server saves before contacting FA
 
 Fixture tests exercise 30 items in five chunks, no duplicate accepted sends, CAS conflicts, fresh account restrictions, ambiguous acceptance reconciliation and missed schedules. Real publishing and warmup mutations are not development tests.
 
-## Daily Threads batch (schema only so far)
+## Threads daily batch
 
-The daily Threads content batch shares the FARM partner API and its approval queue; nothing is published without FARM's human approval. Its settings, the `content_*` tables and the `content-batch` pg_cron job (every five minutes, inert while `content_cron_url` is empty) are described in `docs/CONFIGURATION.md`. Rollback: set `content_batch_enabled` false and run `select cron.unschedule('content-batch')`; submitted posts must be managed in FARM.
+What runs: once per New York day, `content-batch` (pg_cron, every five minutes, calling `/api/content/tick?token=...` through `content_cron_url`) advances one batch: collect sources (one Apify run, at most `content_apify_cents`, plus the optional sheet), write drafts with the model, assign one text per eligible Threads account (FARM status warming, ready or live), and submit each to FARM with `external_id = daily:<day>:threads:<account_id>`. Nothing is approved or published here; FARM's human approval stays. No `scheduled_at` is sent.
+
+When: only when `content_batch_enabled` is true and the New York hour is at least `content_batch_hour_ny`. `content_cron_url` is written by the Settings page ("connect all" / launch); until then the cron job does nothing. The Apify completion hook (`/api/content/apify-hook`) only wakes the same step early.
+
+Limits: texts are 1-500 characters, English, no link, mention or earnings figure; no repeats inside a batch, per account, per source (90 days) or per idea (30 days); at most two sources per author. Fewer good drafts than accounts gives a smaller batch, and the remaining accounts show a skipped row with the reason. One Apify run per day, inside the 200-cent daily total. A five-minute lease stops two ticks working on the same day; an uncertain FARM answer is checked with `GET /posts/<external_id>` before any resend.
+
+Page: Threads, tab "Постинг" shows the last 14 days (state, queries, sources, posts with FARM state, skip reasons) and "Собрать партию сейчас", which asks for confirmation and runs one step with the time gate lifted.
+
+Turn off: set `content_batch_enabled` to false. Rollback: `select cron.unschedule('content-batch')`; posts already submitted must be managed in FARM.
