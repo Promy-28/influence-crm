@@ -13,7 +13,7 @@ export function baseUrl() {
 async function key() { const k = await getSetting("apify_key"); if (!k) throw new Error("Нет ключа Apify (Настройки)"); return k; }
 
 // Starts an actor run that calls us back when it ends, with a spend cap so one run can't eat the budget.
-export async function startActor(actor: string, input: unknown, runId: string, maxUsd: number, maxItems?: number, automatic = false) {
+export async function startActor(actor: string, input: unknown, runId: string, maxUsd: number, maxItems?: number, automatic = false, opts: { hook?: string; reserve?: "default" | "content" } = {}) {
   const cents = Math.min(200, Math.floor(maxUsd * 100 + 1e-8));
   if (!Number.isSafeInteger(cents) || cents < 50) throw new Error("Недостаточно бюджета Apify для запуска");
   const api = process.env.APIFY_API_URL ?? "https://api.apify.com";
@@ -29,9 +29,11 @@ export async function startActor(actor: string, input: unknown, runId: string, m
     throw new Error("Тариф Apify не поддерживает заданный жёсткий лимит");
   }
   // Keep the reservation even if the HTTP response is lost: Apify may have accepted the run.
-  const { data: reserved, error } = await db.rpc("reserve_apify_run", { p_run_id: runId, p_cents: cents, p_automatic: automatic });
+  const { data: reserved, error } = opts.reserve === "content"
+    ? await db.rpc("reserve_content_apify_run", { p_run_id: runId, p_cents: cents })
+    : await db.rpc("reserve_apify_run", { p_run_id: runId, p_cents: cents, p_automatic: automatic });
   if (error || reserved !== true) throw new Error("Запуск Apify заблокирован бюджетом или расписанием");
-  const hook = [{ eventTypes: ["ACTOR.RUN.SUCCEEDED", "ACTOR.RUN.FAILED", "ACTOR.RUN.ABORTED", "ACTOR.RUN.TIMED_OUT"], requestUrl: `${baseUrl()}/api/webhooks/apify?run=${runId}&token=${runToken(runId)}` }];
+  const hook = [{ eventTypes: ["ACTOR.RUN.SUCCEEDED", "ACTOR.RUN.FAILED", "ACTOR.RUN.ABORTED", "ACTOR.RUN.TIMED_OUT"], requestUrl: `${baseUrl()}${opts.hook ?? "/api/webhooks/apify"}?run=${runId}&token=${runToken(runId)}` }];
   const q = new URLSearchParams({ webhooks: Buffer.from(JSON.stringify(hook)).toString("base64"), maxTotalChargeUsd: (cents / 100).toFixed(2), timeout: "300" });
   if (maxItems) q.set("maxItems", String(maxItems));
   const r = await fetch(`${actorUrl}/runs?${q}`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(input), cache: "no-store", signal: AbortSignal.timeout(20000) });
