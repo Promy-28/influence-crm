@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { COOKIE, readToken } from "./session";
 // Tolerates the URL pasted with /rest/v1/ or a trailing slash from the Supabase dashboard.
 export const supabaseUrl = () => (process.env.SUPABASE_URL ?? "").trim().replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
-const client = createClient(supabaseUrl(), process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+let client: SupabaseClient | undefined;
+const getClient = () => client ??= createClient(supabaseUrl(), process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false },
   global: {
     // Writes must never fail silently: a failed save surfaces on the error page instead of looking done.
@@ -17,8 +18,12 @@ const client = createClient(supabaseUrl(), process.env.SUPABASE_SERVICE_ROLE_KEY
 });
 // postgrest swallows a throwing fetch into { error }, so writes opt in to throwing, or failed saves would look done.
 const WRITES = new Set(["insert", "update", "upsert", "delete"]);
-export const db = new Proxy(client, { get(target, key, recv) {
-  if (key !== "from") return Reflect.get(target, key, recv);
+export const db = new Proxy({} as SupabaseClient, { get(_target, key) {
+  const target = getClient();
+  if (key !== "from") {
+    const value = Reflect.get(target, key, target);
+    return typeof value === "function" ? value.bind(target) : value;
+  }
   return (table: string) => new Proxy(target.from(table), { get(b, m) {
     const v = Reflect.get(b, m); if (typeof v !== "function") return v;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
