@@ -38,6 +38,8 @@ How it works for a creator:
 - The brand pays for organic use. Paid-ad rights are bought separately.
 - Income depends on brand orders. Say "from", never promise an amount or a cap.
 Rules: never promise a specific income. Never invent brands, numbers or open briefs. Keep emails short, plain, friendly, no em dashes. Always include the creator's signup link when they show interest.`,
+  // Daily Threads content batch
+  content_batch_enabled: false, content_batch_hour_ny: 6, threads_actor: "aurelix~threads-scraper", threads_sheet_csv_url: "", content_apify_cents: 50, content_cron_url: "",
   // System
   cron_url: "", last_tick_at: "", last_analytics_at: "", subject_ideas: [] as string[], webhook_url: "",
   instantly_snapshot: null as null | { at: string; campaigns: { id: string; name: string; status: number; steps: { subject: string; body: string }[]; sent: number; opened: number; replied: number; leads: number; bounced: number }[] },

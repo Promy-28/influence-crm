@@ -41,3 +41,23 @@ Plans persist encrypted through existing promy_bot_records (`farm:plan:<id>`; la
 CAS lease prevents concurrent submissions; the server saves before contacting FARM and after each result. On uncertain acceptance the batch stops, and a later explicit resume reads `/posts/<external_id>` before any retry, including when the scheduled date passed. Missing, expired schedules are not silently moved to now. Duplicate retries preserve exact provider payload. A partial/error plan stays visible; no automatic retry loop or new ID is used. Plans are immutable after saving; edits require a new reviewed plan. Prior accepted FARM posts must be managed in FARM, not assumed cancelled by a new plan.
 
 Fixture tests exercise 30 items in five chunks, no duplicate accepted sends, CAS conflicts, fresh account restrictions, ambiguous acceptance reconciliation and missed schedules. Real publishing and warmup mutations are not development tests.
+
+## Threads daily batch
+
+What runs: once per New York day, `content-batch` (pg_cron, every five minutes, calling `/api/content/tick?token=...` through `content_cron_url`) advances one batch: collect sources (one Apify run, at most `content_apify_cents`, plus the optional sheet), write drafts with the model, assign one text per eligible Threads account (FARM status warming, ready or live), and submit each to FARM with `external_id = daily:<day>:threads:<account_id>`. Nothing is approved or published here; FARM's human approval stays. No `scheduled_at` is sent.
+
+When: only when `content_batch_enabled` is true and the New York hour is at least `content_batch_hour_ny`. While it is false the cron function returns without calling the app, and the button answers "Партия выключена". `content_cron_url` is written by the Settings page ("connect all" / launch); until then the cron job does nothing. The Apify completion hook (`/api/content/apify-hook`) only wakes the same step early.
+
+Before turning it on: FARM's partner API lists only posts created through the partner API, so posts typed by hand (or by the browser agent) into FARM's `/compose-text` are invisible to the batch, which would give those accounts a second post that day. Stop the browser agent before setting `content_batch_enabled` to true.
+
+Settings are not on the Settings page yet; set them with SQL in the `settings` table (keys `content_batch_enabled`, `content_batch_hour_ny`, `threads_actor`, `threads_sheet_csv_url`, `content_apify_cents`), for example `update settings set value = 'true'::jsonb where key = 'content_batch_enabled';`.
+
+Try it: set `content_batch_enabled` to true, press «Собрать партию сейчас» (Threads, tab "Постинг"; each press runs one step), then check https://farm.promy.io/approvals. Stop: set `content_batch_enabled` to false.
+
+Sources are kept by URL and reused for 14 days; a source seen again refreshes its day, text and metrics. A broken optional sheet only adds a note. If the writer was interrupted after the model call, the day's open slots stay skipped with "writer interrupted" instead of paying for a second call. Each step also re-reads up to 10 open posts of the last 7 days from FARM and stores their current state (read only, never resent).
+
+Limits: texts are 1-500 characters, English, no link, mention or earnings figure; no repeats inside a batch, per account, per source (90 days) or per idea (30 days); at most two sources per author. Fewer good drafts than accounts gives a smaller batch, and the remaining accounts show a skipped row with the reason. One Apify run per day, inside the 200-cent daily total. A five-minute lease stops two ticks working on the same day; an uncertain FARM answer is checked with `GET /posts/<external_id>` before any resend.
+
+Page: Threads, tab "Постинг" shows the last 14 days (state, queries, sources, posts with FARM state, skip reasons) and "Собрать партию сейчас", which asks for confirmation and runs one step with the time gate lifted.
+
+Turn off: set `content_batch_enabled` to false. Rollback: `select cron.unschedule('content-batch')`; posts already submitted must be managed in FARM.

@@ -11,6 +11,7 @@ import { activeArms, pushLeads, ensureCampaign, hookToken, listAccounts, registe
 import { draftFor, handleReply, LABELS, sendDraft } from "./replies";
 import { importExisting, importPromyCsv, promyEvent } from "./promy";
 import { tick, tickToken } from "./tick";
+import { contentTickToken } from "./content/deps-server";
 import { aiJson, noDashes } from "./ai";
 import { handleKey, profileUrl, guessFirstName } from "./text";
 import { STARTER, HYPOTHESES, applyChange, unknownVars, type Step } from "./templates";
@@ -84,6 +85,7 @@ export async function connectAll(f: FormData) {
   await requireSession();
   const out: string[] = [];
   await setSetting("cron_url", `${baseUrl()}/api/cron?token=${tickToken()}`);
+  await setSetting("content_cron_url", `${baseUrl()}/api/content/tick?token=${contentTickToken()}`);
   out.push("Автозапуск каждые 5 минут: адрес записан");
   const s = await getSettings();
   if (s.instantly_key) {
@@ -110,6 +112,7 @@ export async function startOutreach() {
   const missing = [!s.instantly_key && "ключ Instantly", !s.apify_key && "ключ Apify", !s.openai_key && "ключ OpenAI", !s.senders.length && "ящики (Настройки → Отправка)"].filter(Boolean);
   if (missing.length) redirect(`/?msg=${encodeURIComponent(`Не хватает: ${missing.join(", ")}`)}`);
   if (!s.cron_url) await setSetting("cron_url", `${baseUrl()}/api/cron?token=${tickToken()}`);
+  if (!s.content_cron_url) await setSetting("content_cron_url", `${baseUrl()}/api/content/tick?token=${contentTickToken()}`);
   await setSetting("send_start", new Date().toISOString().slice(0, 10));
   const out: string[] = [];
   try {
