@@ -5,7 +5,7 @@ import CampaignBadge from '@/components/CampaignBadge';
 import CreatorReviewControl from '@/components/CreatorReviewControl';
 import {creatorProgress} from '@/lib/creator-progress';
 import {creatorReviewState} from '@/lib/creator-progress';
-import {creatorCampaigns} from '@/lib/hub-data';
+import {campaignHistory,creatorCampaigns} from '@/lib/hub-data';
 import {workspaceMode} from '@/lib/workspace-mode';
 import {mailSource} from '@/lib/mail-source';
 import FoundCreators from '@/components/FoundCreators';
@@ -17,8 +17,8 @@ export default async function Creators({searchParams}:{searchParams:Promise<Reco
  const sp=await searchParams,source=(sp.source?mailSource(sp.source):await workspaceMode())==='apify'?'found':'reddit';
 
  if(source==='found')return <div className="hub-stack"><div className="note">Здесь креаторы из поиска TikTok / Instagram и добавленные вручную. <a className="l" href="/review">Проверить найденных →</a></div><FoundCreators searchParams={searchParams}/></div>;
- const [all,mail,membership,confirmed]=await Promise.all([redditDirectory(),mailSnapshot(),creatorCampaigns(),db.from('settings').select('value').eq('key','reddit_submitted_samples').maybeSingle()]);
- const contacts=contactThreads(mail.threads),samples=submittedSamples(mail.emails,confirmed.data?.value);
+ const [all,mail,membership,confirmed,history]=await Promise.all([redditDirectory(),mailSnapshot(),creatorCampaigns(),db.from('settings').select('value').eq('key','reddit_submitted_samples').maybeSingle(),campaignHistory()]);
+ const contacts=contactThreads(mail.threads),samples=submittedSamples(history.emails,confirmed.data?.value);
  const samplesOnly=sp.samples==='received',sampleCount=all.filter(c=>samples.has(c.email.toLowerCase())).length;
  const sampleFilterHref=(only:boolean)=>{
   const params=new URLSearchParams({source:'reddit'});
