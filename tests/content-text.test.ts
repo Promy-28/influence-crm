@@ -47,3 +47,9 @@ test('dangling promises with common phrasings are blocked',()=>{
 test('harmless "here is one" text is allowed',()=>{
  assert.equal(threadsTextProblem('Here is 1 thing I learned about pitching'),null);
 });
+test('threadsTextProblem refuses promotion, allows near misses',()=>{
+ const blocked=['Launching soon: a platform connecting UGC creators with brand deals','Join the waitlist today','Sign up before Friday','Free signup for creators','Full guide link in the comments','Use code UGC10 at checkout','Our giveaway ends Sunday','DM for rates','DMs for collabs','Check out our new app for creators','check out my portfolio'];
+ for(const t of blocked)assert.equal(threadsTextProblem(t),'text has promotion',t);
+ const allowed=['I signed up for a course last spring and the editing module was the only useful part.','The brand was launching a product and wanted three hooks by Monday.','Waiting on a brand reply for a week is normal now.','Finding the missing link in my workflow took a month.','Brands love sending discount codes instead of paying for usage.','Giving away raw footage for free is how rates drop.','Check out how brands write briefs before you quote.'];
+ for(const t of allowed)assert.equal(threadsTextProblem(t),null,t);
+});

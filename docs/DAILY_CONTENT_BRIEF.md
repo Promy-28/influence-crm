@@ -29,6 +29,8 @@ Queries are used verbatim. Rotate queries and groups between days and use histor
 - No dangling promises ("here are 7 steps", "takeaways below", "continued below") unless that content is prepared.
 - Vary the form: question, short observation, practical tip, discussion of a work situation, comparison of approaches.
 - No links, mentions, advertising or calls to buy.
+- No announcements or plugs of a product, platform, app or service: no "launching soon", waitlists, sign-up calls, giveaways, promo codes; never name a brand as a recommendation.
+- Voice of a working UGC creator talking to peers: concrete, one real detail of the work. No template openings ("X can be a great way", "Are you a … looking for", "If you're a …"); at most about half the texts end with a question; no two texts in a batch start with the same four words.
 
 ## Repeat windows
 
