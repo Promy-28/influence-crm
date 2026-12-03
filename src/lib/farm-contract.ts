@@ -1,5 +1,5 @@
 import {threadsTextProblem} from './content/text.ts';
-export type FarmAccount={id:string;platform:string;handle:string;status:string;phone:string;profile:string;warm_start:string|null;program_id:string|null;program_name:string|null};
+export type FarmAccount={id:string;platform:string;handle:string;status:string;phone:string;profile:string;warm_start:string|null;program_id:string|null;program_name:string|null;can_post?:boolean;post_blocked?:string|null};
 export type FarmPost={external_id:string;account_id:string;platform:string;handle:string;state:string;text:string;url:string|null;created_at:string;scheduled_at:string|null;stats:{views:number;likes:number;comments:number;shares:number;read_at:string}|null};
 export type FarmProgram={id:string;name:string;description:string;version:number;profile_count:number};
 export type FarmDetail=FarmProgram&{editable:boolean;reddit:{enabled?:boolean;items:Record<string,{on:boolean;min:number;max:number}>;minutes?:number[]|null;per_day?:number[]|null}|null;reddit_calibrated:string[];session_minutes:number[];sessions_per_day:number[];proposals:{id:string;state:string;note:string}[]};
@@ -21,6 +21,7 @@ export function validateThreadsPost(input:unknown,accounts:FarmAccount[]):{exter
  const string=(k:string,max:number)=>{const v=typeof x[k]==='string'?(x[k] as string).trim():'';if(!v||v.length>max)throw Error('Проверь поле '+k);return v};
  const account_id=string('account_id',64),a=accounts.find(a=>a.id===account_id&&a.platform==='threads');
  if(!a||!['warming','ready','live'].includes(a.status))throw Error('Выбери доступный Threads-аккаунт (warming, ready или live)');
+ if(a.can_post===false)throw Error('FARM: аккаунт не может публиковать'+(a.post_blocked?' — '+a.post_blocked:''));
  const external_id=string('external_id',128);if(!/^[A-Za-z0-9._:-]+$/.test(external_id))throw Error('Некорректный ID запроса');
  const text=typeof x.text==='string'?x.text.trim():'',problem=threadsTextProblem(text);if(problem)throw Error(problem);
  return {external_id,account_id,text};

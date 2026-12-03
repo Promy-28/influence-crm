@@ -224,3 +224,32 @@ test('refresh reads at most ten posts',async()=>{
  for(let i=0;i<14;i++){const id=`daily:2026-11-2${i%5+5}:threads:b${i}`;s.posts.set(id,{externalId:id,day:`2026-11-2${i%5+5}`,accountId:`b${i}`,handle:'h',sourceUrl:null,text:'t',form:'tip',state:'approved',error:null});}
  await advance(deps);assert.equal(s.finds.length,10);
 });
+test('accounts FARM says cannot post get no slot, no row and no model call',async()=>{
+ let asked=0;
+ const {s,deps}=make([acct(1),acct(2,{can_post:false,post_blocked:'phone disabled'}),acct(3,{can_post:true,post_blocked:null})],{write:async(c,n)=>{asked=n;return c.slice(0,n).map((x,i)=>({sourceUrl:x.url,text:TEXTS[i],form:'tip' as const}));}});
+ await run(deps);
+ assert.equal(asked,4);
+ assert.deepEqual([...s.posts.values()].map(p=>p.accountId).sort(),['a1','a3']);
+ assert.equal(s.submits.length,2);
+});
+test('all accounts blocked: no rows, batch done',async()=>{
+ let calls=0;
+ const {s,deps}=make([acct(1,{can_post:false,post_blocked:'profile disabled'})],{write:async()=>{calls++;return [];}});
+ await run(deps);
+ assert.equal(calls,0);assert.equal(s.posts.size,0);assert.equal(s.batch?.state,'done');
+});
+test('a prepared post whose account became blocked is skipped at submit',async()=>{
+ const accounts=[acct(1)];
+ const {s,deps}=make(accounts);
+ for(let i=0;i<20&&s.batch?.state!=='submitting';i++)await advance(deps);
+ accounts[0]={...accounts[0],can_post:false,post_blocked:'phone disabled'};
+ await run(deps);
+ assert.equal(s.submits.length,0);
+ const p=[...s.posts.values()][0];assert.equal(p.state,'skipped');assert.match(p.error!,/не может публиковать — phone disabled/);
+});
+test('validateThreadsPost refuses can_post false, treats a missing field as postable',()=>{
+ const body={external_id:'daily:x:threads:a1',account_id:'a1',text:'Raw footage should be priced on its own line.'};
+ assert.throws(()=>validateThreadsPost(body,[acct(1,{can_post:false,post_blocked:'phone disabled'})]),/не может публиковать — phone disabled/);
+ assert.equal(validateThreadsPost(body,[acct(1)]).account_id,'a1');
+ assert.equal(validateThreadsPost(body,[acct(1,{can_post:true})]).account_id,'a1');
+});

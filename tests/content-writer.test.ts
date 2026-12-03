@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {writeDrafts,writerPrompt} from '../src/lib/content/writer.ts';
+import {opening,writeDrafts,writerPrompt} from '../src/lib/content/writer.ts';
 import type {Candidate} from '../src/lib/content/sources.ts';
 const cand=(i:number,text?:string):Candidate=>({origin:'threads_search',query:'q',author:`a${i}`,postedAt:null,url:`https://x/${i}`,text:text??`Source number ${i} talks about creator pricing and brand outreach habits ${'zq'.repeat(i)}`,metrics:{}});
 const cands=[1,2,3,4,5,6].map(i=>cand(i));
 const WORDS=['alpha pricing models','budget for samples','negotiating usage rights','editing workflow tools','posting cadence worth','handling revisions politely'];
-const ok=(i:number)=>({sourceUrl:`https://x/${i}`,text:`What do you think about ${WORDS[i-1]}? Curious how others handle it.`,form:'question'});
+const ok=(i:number)=>({sourceUrl:`https://x/${i}`,text:`Thoughts on ${WORDS[i-1]}? Curious how others handle it.`,form:'question'});
 test('drops drafts with unknown source or broken rules, retries once',async()=>{
  let calls=0;
  const ai=async()=>(++calls===1?{drafts:[ok(1),{...ok(2),sourceUrl:'https://x/unknown'},{...ok(3),text:'link in bio'}]}:{drafts:[ok(4),ok(5)]});
@@ -63,4 +63,19 @@ test('a second-call error keeps the first drafts',async()=>{
  let calls=0;
  const d=await writeDrafts(cands,3,async()=>{if(++calls===2)throw new Error('timeout');return {drafts:[ok(1)]};});
  assert.equal(calls,2);assert.deepEqual(d.map(x=>x.sourceUrl),['https://x/1']);
+});
+test('a draft with the same opening four words as a kept draft is dropped',async()=>{
+ assert.equal(opening('UGC can be a GREAT way to grow, honestly'),'ugc can be a');
+ const a={sourceUrl:'https://x/1',text:'UGC can be a great way to test which hooks hold attention past three seconds.',form:'observation'};
+ const b={sourceUrl:'https://x/2',text:'Ugc, can be a great way to learn pricing when a brand asks for usage rights.',form:'tip'};
+ const c={sourceUrl:'https://x/3',text:'Raw footage packages should be priced separately from edited deliverables.',form:'tip'};
+ const d=await writeDrafts(cands,3,async()=>({drafts:[a,b,c]}));
+ assert.deepEqual(d.map(x=>x.sourceUrl),['https://x/1','https://x/3']);
+});
+test('prompt bans plugs and template openings and carries style examples',()=>{
+ const p=writerPrompt(cands,3).system;
+ assert.match(p,/launching soon/i);assert.match(p,/waitlist/i);assert.match(p,/giveaway/i);assert.match(p,/brand as a recommendation/i);
+ assert.match(p,/can be a great way/);assert.match(p,/Are you a/);assert.match(p,/If you're a/);assert.match(p,/half of the drafts/);
+ assert.match(p,/style only, never copy/i);
+ for(const f of ['observation','tip','situation','comparison'])assert.match(p,new RegExp('- '+f+': "'));
 });

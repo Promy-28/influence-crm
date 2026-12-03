@@ -106,7 +106,7 @@ async function collect(deps:BatchDeps,b:Batch,now:Date):Promise<string>{
 async function write(deps:BatchDeps,b:Batch,now:Date):Promise<string>{
  const [accounts,history,existing]=await Promise.all([deps.accounts(),deps.history(shiftDay(b.day,-90)),deps.posts(b.day)]);
  const taken=new Set([...existing.map(p=>p.accountId),...history.filter(h=>h.day===b.day).map(h=>h.accountId)]);
- const slots:Slot[]=accounts.filter(a=>a.platform==='threads'&&ELIGIBLE.includes(a.status)&&!taken.has(a.id)).map(a=>({accountId:a.id,handle:a.handle}));
+ const slots:Slot[]=accounts.filter(a=>a.platform==='threads'&&ELIGIBLE.includes(a.status)&&a.can_post!==false&&!taken.has(a.id)).map(a=>({accountId:a.id,handle:a.handle}));
  if(!slots.length){await moveTo(deps,b,'submitting');return 'written';}
  const row=(slot:Slot,fields:Partial<ContentPost>):ContentPost=>({externalId:externalIdFor(b.day,slot.accountId),day:b.day,accountId:slot.accountId,handle:slot.handle,sourceUrl:null,text:'',form:'',state:'skipped',error:null,...fields});
  const sources=await deps.sources(b.day);
