@@ -132,3 +132,29 @@ export async function updateDraftPricing(source:MailSource){
  }
  return {updated};
 }
+
+export async function sendApifyAutopilot(){
+ const {data:config}=await db.from('settings').select('value').eq('key','apify_auto_replies').maybeSingle().throwOnError();
+ if(config?.value!==true)return {enabled:false,sent:0};
+ const drafts=await records('apify');
+ const unavailable=new Set(drafts.filter(d=>['sending','uncertain','sent'].includes(d.status)).map(d=>d.emailId));
+ const eligible=latestDrafts(drafts).filter(d=>d.mailSource==='apify'&&d.kind!=='followup'&&d.creatorId&&readyDraft(d)&&!unavailable.has(d.emailId));
+ let sent=0,blocked=0;
+ for(const draft of eligible.slice(0,3)){
+  try{
+   const creator=await apifyCreator(draft.creatorId);
+   if(!creator.needs_reply||creator.do_not_contact||creator.unsubscribed_at||creator.bounced_at){
+    const env=environment(),latest=await loadRecord(env,'draft:'+draft.id);
+    if(latest?.status==='draft'){latest.status='stale';await saveRecord(env,'draft:'+draft.id,latest);}
+    blocked++;continue;
+   }
+   const result=await sendWorkspaceDraft(draft.id,approvalToken(draft,process.env.APP_PASSWORD!),'apify');
+   if(result.status==='sent')sent++;
+   else blocked++;
+  }catch(e){
+   if(e instanceof Error&&e.message==='INSTANTLY_429')break;
+   blocked++;console.error('apify_autoreply_failed',e instanceof Error?e.name:'unknown');
+  }
+ }
+ return {enabled:true,eligible:eligible.length,sent,blocked};
+}
