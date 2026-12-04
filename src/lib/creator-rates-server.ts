@@ -11,7 +11,7 @@ export const rateSourceLabel = {apify:'Apify',reddit:'Reddit / форма'};
 export function rateSource(value: unknown): RateSource | undefined {
   return value==='apify'||value==='reddit' ? value : undefined;
 }
-type Creator = {id:string;email:string;first_name:string|null;inst_campaign_id:string|null};
+type Creator = {id:string;email:string|null;first_name:string|null;inst_campaign_id:string|null};
 type Incoming = {
   id:string; campaign_id:string; thread_id?:string; lead?:string; from_address_email?:string;
   timestamp_email?:string; timestamp_created:string; ue_type:number|string; is_auto_reply?:number|string;
@@ -49,7 +49,7 @@ const loadRateHistory = unstable_cache(async () => {
   const settings = await getSettings();
   if (!settings.instantly_key) throw Error('Instantly is not configured');
   const inboxes = await Promise.all(Array.from(campaigns,async ([id,source]) => ({id,source,emails:await campaignReplies(id,settings.instantly_key)})));
-  const creatorByEmail = new Map(creators.map(c=>[c.email.trim().toLowerCase(),c]));
+  const creatorByEmail = new Map(creators.flatMap(c=>c.email?.trim() ? [[c.email.trim().toLowerCase(),c] as const] : []));
   const seen = new Set<string>();
   let inbound = 0;
   const rows = inboxes.flatMap(({id,source,emails}) => emails.flatMap(email => {
