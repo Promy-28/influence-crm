@@ -2,7 +2,7 @@ import {unquotedText} from './promy-bot/mail-analysis.ts';
 
 const currency = '(?:US\\$|CA\\$|A\\$|[$€£]|USD|CAD|AUD|EUR|GBP)';
 const amount = '(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?';
-const price = new RegExp('(' + currency + ')\\s*(' + amount + ')(?![\\d.,])|\\b(' + amount + ')\\s*(USD|CAD|AUD|EUR|GBP)\\b', 'gi');
+const price = new RegExp('(' + currency + ')\\s*(' + amount + ')(?!\\d|[.,]\\d)|\\b(' + amount + ')\\s*(USD|CAD|AUD|EUR|GBP)\\b', 'gi');
 
 export type QuoteScope = '43 клипа' | 'За ролик' | 'Пакет' | 'Публикация / права' | 'Уточнить объём';
 
@@ -30,7 +30,7 @@ export function creatorRateQuotes(body: string) {
         if (/\b43\s+(?:(?:short|raw)\s+)*clips?\b/i.test(evidence)) scope = '43 клипа';
         else if (/\b(?:perpetual usage|full buyout|posted on (?:my|her|our) (?:own )?(?:account|socials))\b/i.test(nearby)) scope = 'Публикация / права';
         else if (/^\s*(?:per|a|for (?:one|1))\s+(?:(?:short-form|ugc)\s+)*video\b/i.test(after)) scope = 'За ролик';
-        else if (/^\s*for\s+[2-9]\d*\b/i.test(after) || /\b(?:\d+\s+videos?\s*[:=]|package|deliverable)\b/i.test(before)) scope = 'Пакет';
+        else if (/^\s*for\s+[2-9]\d*\b/i.test(after) || /\b(?:\d+\s+videos?\s*[:=]|package\b|deliverable\b)/i.test(before)) scope = 'Пакет';
         const qualifier = /\b(?:starting|starts?|minimum|less than)\b/i.test(before.slice(-60)) ? 'От' : 'Названо';
         quotes.push({value, code, scope, qualifier, evidence: evidence.slice(Math.max(0,offset-100),offset+150)});
       }
