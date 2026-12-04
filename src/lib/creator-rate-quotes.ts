@@ -18,7 +18,7 @@ export function creatorRateQuotes(body: string) {
         const after = evidence.slice(offset + match[0].length, offset + match[0].length + 90);
         if (/\?\s*$/.test(after.split('. ')[0]) && !/(?:my|our)\b[^.?!]{0,60}\b(?:rate|minimum|fee)\b/i.test(before)) continue;
         if (!/\b(?:rate|rates|charge|fee|quote|total|minimum|budget|starting|starts?|range|less than|for \d+|for this deliverable)\b|[:=]\s*$/i.test(before) &&
-            !/^\s*(?:per|for|\/|a video)\b/i.test(after)) continue;
+            !/^\s*(?:per|for|\/|a video)\b/i.test(after) && evidence!==match[0]) continue;
         if (/\b(?:your|platform|typical)\s+(?:rates?|budget)\b[^.?!]{0,60}$/i.test(before) &&
             !/\b(?:my|our)\b[^.?!]{0,70}\b(?:rate|fee|minimum)\b/i.test(before)) continue;
         const token = (match[1] || match[4]).toUpperCase();
