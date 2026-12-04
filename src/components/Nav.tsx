@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { logout } from "@/lib/actions";
-const main: [string,string][] = [['/','Dashboard'],['/creators','Креаторы'],['/review','Отбор креаторов'],['/inbox','Почта'],['/drafts','Черновики'],['/tests','Тесты A/B'],['/mailboxes','Наши email']];
+const main: [string,string][] = [['/','Dashboard'],['/creators','Креаторы'],['/review','Отбор креаторов'],['/inbox','Почта'],['/drafts','Черновики'],['/daily-report','Отчёт за день'],['/tests','Тесты A/B'],['/mailboxes','Наши email']];
 const tools: [string,string][] = [['/sourcing','Поиск'],['/analytics','Аналитика']];
 const more: [string,string][] = [['/guide','Как пользоваться'],['/import','Импорт'],['/log','Журнал'],['/settings','Настройки']];
 const on = (p: string, h: string) => (h === "/" ? p === "/" : p.startsWith(h));

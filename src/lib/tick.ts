@@ -7,6 +7,7 @@ import { finishRun, resolveBioLinks, scoreCreators, startDiscovery } from "./sou
 import { mailboxHealth, pushLeads, syncAnalytics, syncArms } from "./instantly";
 import { retryUnlabeled, sendDue } from "./replies";
 import { digest, pingEvent } from "./notify";
+import { sendAutomaticFollowups } from "./auto-mail";
 import { monthSpend } from "./sourcing";
 
 export const tickToken = () => createHmac("sha256", process.env.SESSION_SECRET!).update("tick").digest("hex").slice(0, 32);
@@ -19,6 +20,8 @@ export async function tick() {
     if (Date.now() - t0 > 45000) { out[name] = "отложено"; return; }
     try { out[name] = await fn(); } catch (e) { out[name] = String(e).slice(0, 200); await log("tick_failed", `${name}: ${String(e).slice(0, 250)}`, null, null, "Автоматика"); }
   };
+
+  await step("automatic_followups", sendAutomaticFollowups);
 
   await step("stale_runs", async () => {
     const { data } = await db.from("runs").select("id,apify_run_id,started_at").eq("status", "running").lt("started_at", new Date(Date.now() - 15 * 6e4).toISOString());
