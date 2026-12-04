@@ -43,3 +43,29 @@ export function creatorRateQuotes(body: string) {
   }
   return quotes;
 }
+
+type BriefEmail = {
+  thread_id?:string; eaccount?:string; ue_type:number|string;
+  timestamp_email?:string; timestamp_created:string;
+  body?:{text?:string;html?:string};
+};
+
+export function latestSentBriefScope(reply: BriefEmail, messages: BriefEmail[]): QuoteScope | undefined {
+  if (!reply.thread_id || !reply.eaccount) return;
+  const time = (email: BriefEmail) => Date.parse(email.timestamp_email || email.timestamp_created);
+  const earlier = messages.filter(email=>email.thread_id===reply.thread_id &&
+    email.eaccount===reply.eaccount && [1,3].includes(Number(email.ue_type)) && time(email)<time(reply))
+    .sort((a,b)=>time(b)-time(a));
+  for (const email of earlier) {
+    const raw = email.body?.text || email.body?.html || '';
+    const text = unquotedText(email).replace(/\s+/g,' ');
+    if (/\b43\s+(?:(?:short|raw|video)\s+)*clips?\b/i.test(text)) return '43 клипа';
+    if (/\bbrief\b/i.test(text) && /docs\.google\.com\/document\/d\//i.test(text)) {
+      if (/docs\.google\.com\/document\/d\/1ozhQIqw8FLqMhJjcSjQhdUcLrOrb-3ozjNGcpmH3BAE\b/.test(text)) return '43 клипа';
+      return 'Пакет';
+    }
+    if (/\b(?:\d+|one|three)\s+(?:(?:short|raw|video|full|edited)\s+)*(?:clips?|videos?|hooks?)\b/i.test(text) &&
+        /\b(?:full set|full package|deliverables?|scope|only|just|instead)\b/i.test(text)) return 'Пакет';
+    if (!email.body?.text && /\bbrief\b/i.test(text) && /\bhref=["']https:\/\/docs\.google\.com\/document\/d\//i.test(raw)) return 'Пакет';
+  }
+}
