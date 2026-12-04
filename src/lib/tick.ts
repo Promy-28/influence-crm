@@ -1,4 +1,5 @@
 import "server-only";
+import {runRedditAutoOutreach} from './reddit-auto-outreach';
 import { createHmac } from "node:crypto";
 import { db, log } from "./db";
 import { getSettings, setSetting } from "./settings";
@@ -22,6 +23,7 @@ export async function tick() {
   };
 
   await step("apify_auto_replies", sendApifyAutopilot);
+  await step("reddit_auto_outreach", runRedditAutoOutreach);
   await step("stale_runs", async () => {
     const { data } = await db.from("runs").select("id,apify_run_id,started_at").eq("status", "running").lt("started_at", new Date(Date.now() - 15 * 6e4).toISOString());
     let n = 0;
