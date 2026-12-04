@@ -8,7 +8,7 @@ export type QuoteScope = '43 клипа' | 'За ролик' | 'Пакет' | '�
 
 export function creatorRateQuotes(body: string) {
   const original = unquotedText({body:{text:body.split(/\s*>\s*(?:On\b|From:)/i)[0]}});
-  const quotes = [];
+  const quotes: {value: number; code: string; scope: QuoteScope; qualifier: string; evidence: string}[] = [];
   for (const block of original.split(/\n\s*\n/)) {
     for (const line of block.split(/\n(?=(?:[-•] |\d+ ?(?:[-–] ?\d+ )?videos? *[:=]))/i)) {
       const evidence = line.replace(/\s+/g,' ').trim();
