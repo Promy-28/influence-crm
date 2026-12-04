@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { db, log } from "./db";
 import { getSettings, setSetting } from "./settings";
 import { getRun } from "./apify";
-import { finishRun, resolveBioLinks, scoreCreators, startDiscovery } from "./sourcing";
+import { finishRun, pipelineState, resolveBioLinks, scoreCreators, startDiscovery, startProfiles } from "./sourcing";
 import { mailboxHealth, pushLeads, syncAnalytics, syncArms } from "./instantly";
 import { sendApifyAutopilot } from "./draft-workspace";
 import { retryUnlabeled, sendDue } from "./replies";
@@ -35,14 +35,42 @@ export async function tick() {
   });
 
   if (s.apify_key && s.search_mode !== "off" && s.apify_month_budget > 0) {
+    // Days follow New York time, the same clock as the Apify budget ledger.
+    const nyDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+    const nyDow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(new Date()));
     await step("discover", async () => {
+      if (s.search_mode === "weekly") {
+        if (nyDow !== Number(s.search_weekday)) return "поиск раз в неделю, сегодня не день поиска";
+        const st = await pipelineState(s);
+        const target = (s.send_weekends ? 7 : 5) + 1;
+        if (st.daysCovered >= target || st.inQueue > s.profile_batch * 2) return { enough: Math.round(st.daysCovered * 10) / 10, target };
+        const { data: running } = await db.from("runs").select("platform").eq("status", "running").eq("stage", "discover");
+        const busy = new Set((running ?? []).map((r) => r.platform));
+        const { data: last } = await db.from("runs").select("platform").eq("stage", "discover").order("started_at", { ascending: false }).limit(1).maybeSingle();
+        const order = s.platforms.filter((p) => !busy.has(p)) as ("tiktok" | "instagram")[];
+        if (order.length > 1 && order[0] === last?.platform) order.push(order.shift()!);
+        return order[0] ? startDiscovery(order[0], s, { gapMin: 30 }) : "уже идёт";
+      }
+      // "auto": one small run a day.
       const platform = s.platforms.includes("instagram") ? "instagram" : s.platforms.includes("tiktok") ? "tiktok" : null;
       if (!platform) return "Нет площадки для поиска";
-      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
-      const { data, error } = await db.from("apify_daily_budget").select("auto_reserved, reserved_cents").eq("budget_day", day).maybeSingle();
+      const { data, error } = await db.from("apify_daily_budget").select("auto_reserved, reserved_cents").eq("budget_day", nyDay).maybeSingle();
       if (error) throw new Error("Не удалось проверить суточный бюджет Apify");
       if (data?.auto_reserved || (data?.reserved_cents ?? 0) > 100) return "Автосбор на сегодня завершён";
       return startDiscovery(platform, s, { automatic: true });
+    });
+    // Without the profile check, discovered accounts never become creators: bio, email and fresh posts come from here.
+    await step("profiles", async () => {
+      const res: Record<string, unknown> = {};
+      for (const p of s.platforms as ("tiktok" | "instagram")[]) {
+        const { count: running } = await db.from("runs").select("id", { count: "exact", head: true }).eq("status", "running").eq("stage", "profile").eq("platform", p);
+        if (running) continue;
+        const { data: q } = await db.from("profile_queue").select("created_at").eq("platform", p).eq("status", "new").order("created_at").limit(Math.ceil(s.profile_batch / 3));
+        if (!q?.length) continue;
+        if (q.length < Math.ceil(s.profile_batch / 3) && Date.now() - new Date(q[0].created_at).getTime() < 30 * 6e4) continue;
+        res[p] = await startProfiles(p, s).catch((e) => String(e).slice(0, 160));
+      }
+      return res;
     });
   }
   await step("bio_links", () => resolveBioLinks(8));

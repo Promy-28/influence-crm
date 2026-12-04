@@ -14,7 +14,7 @@ async function key() { const k = await getSetting("apify_key"); if (!k) throw ne
 
 // Starts an actor run that calls us back when it ends, with a spend cap so one run can't eat the budget.
 export async function startActor(actor: string, input: unknown, runId: string, maxUsd: number, maxItems?: number, automatic = false, opts: { hook?: string; reserve?: "default" | "content" } = {}) {
-  const cents = Math.min(200, Math.floor(maxUsd * 100 + 1e-8));
+  const cents = Math.min(1000, Math.floor(maxUsd * 100 + 1e-8)); // per run; the daily total is capped in reserve_apify_run
   if (!Number.isSafeInteger(cents) || cents < 50) throw new Error("Недостаточно бюджета Apify для запуска");
   const api = process.env.APIFY_API_URL ?? "https://api.apify.com";
   const credential = await key();
