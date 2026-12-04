@@ -13,8 +13,13 @@ export async function apifyRuntime(env:StoreEnv,id:string){
 }
 export async function liveApifyConversation(env:StoreEnv,id:string){
  const {creator:c,runtime:r}=await apifyRuntime(env,id);let emailId=c.inst_reply_uuid;
- if(!emailId){const inst=await loadRecord(env,'instantly'),q=new URLSearchParams({search:c.email,limit:'100',mode:'emode_all',preview_only:'false',sort_order:'desc'}),page=await api(inst.key,'/emails?'+q);if(page.next_starting_after)throw Error('APIFY_SEARCH_INCOMPLETE');const candidates=(page.items||[]).filter((e:any)=>Number(e.ue_type)===2&&e.campaign_id===c.inst_campaign_id&&String(e.from_address_email||'').toLowerCase()===c.email.toLowerCase()&&(!c.eaccount||c.eaccount===e.eaccount));const threads=new Set(candidates.map((e:any)=>JSON.stringify([e.thread_id,e.eaccount])));if(threads.size!==1)throw Error('APIFY_THREAD_AMBIGUOUS');emailId=candidates[0].id}
- let context:any=await r.getThread(emailId,{includeReferences:false});if(!context.complete)throw Error('BOT_THREAD_INCOMPLETE');
+ const findEmailId=async()=>{const inst=await loadRecord(env,'instantly'),q=new URLSearchParams({search:c.email,limit:'100',mode:'emode_all',preview_only:'false',sort_order:'desc'}),page=await api(inst.key,'/emails?'+q);if(page.next_starting_after)throw Error('APIFY_SEARCH_INCOMPLETE');const candidates=(page.items||[]).filter((e:any)=>Number(e.ue_type)===2&&e.campaign_id===c.inst_campaign_id&&String(e.from_address_email||'').toLowerCase()===c.email.toLowerCase()&&(!c.eaccount||c.eaccount===e.eaccount));const threads=new Set(candidates.map((e:any)=>JSON.stringify([e.thread_id,e.eaccount])));if(threads.size!==1)throw Error('APIFY_THREAD_AMBIGUOUS');return candidates[0].id as string};
+ let context:any;
+ if(emailId){
+  try{context=await r.getThread(emailId,{includeReferences:false})}
+  catch(error){if(!(error instanceof Error)||!['APIFY_THREAD_NOT_ALLOWED','INSTANTLY_404'].includes(error.message))throw error}
+ }
+ if(!context)context=await r.getThread(await findEmailId(),{includeReferences:false});if(!context.complete)throw Error('BOT_THREAD_INCOMPLETE');
  if(context.thread?.latestInboundId&&context.thread.latestInboundId!==context.canonical.id)context=await r.getThread(context.thread.latestInboundId,{includeReferences:false});
  if(!context.complete)throw Error('BOT_THREAD_INCOMPLETE');assertApifyIncoming(context.canonical,c);return {creator:c,runtime:r,context};
 }
