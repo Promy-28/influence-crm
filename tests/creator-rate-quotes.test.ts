@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {creatorRateQuotes} from '../src/lib/creator-rate-quotes.ts';
+import {creatorRateQuotes,latestSentBriefScope} from '../src/lib/creator-rate-quotes.ts';
 
 test('tracks a quoted rate with currency and scope', () => {
   const [quote] = creatorRateQuotes("My rate for the 43 raw clips is USD 1,200.");
@@ -30,4 +30,16 @@ test('a creator counteroffer is a rate even when phrased as a question', () => {
 test('the creator rejecting or accepting our amount is not quoting it', () => {
   assert.deepEqual(creatorRateQuotes("Thanks for the offer, but $50 doesn't work for me."),[]);
   assert.deepEqual(creatorRateQuotes("I’m happy to move forward with the $50 offer."),[]);
+});
+
+test('uses only the latest applicable brief sent before the quote in the same thread and account', () => {
+  const reply = {thread_id:'creator-thread',eaccount:'sender',ue_type:2,timestamp_created:'2026-12-04T18:33:00Z'};
+  const sent = {...reply,ue_type:3,timestamp_created:'2026-12-04T18:00:00Z',body:{text:'Brief: 43 short clips, 3 to 20 seconds each.'}};
+  const revised = {...sent,timestamp_created:'2026-12-04T18:15:00Z',body:{text:'New scope: one edited video only.'}};
+  const unrelated = {...revised,thread_id:'another-thread'};
+  const future = {...revised,timestamp_created:'2026-12-04T18:34:00Z'};
+  const wrongMailbox = {...revised,eaccount:'different'};
+  assert.equal(creatorRateQuotes('My rate for the full set would be $450.')[0]?.refersToFullSet,true);
+  assert.equal(latestSentBriefScope(reply,[sent,unrelated,future,wrongMailbox]),'43 клипа');
+  assert.equal(latestSentBriefScope(reply,[sent,revised]),'Пакет');
 });
