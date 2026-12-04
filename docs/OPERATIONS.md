@@ -43,3 +43,7 @@ When automatic search is enabled, the tick attempts one discovery run a day on o
 ## Reddit form automatic outreach
 
 Production setting `reddit_auto_outreach` enables the background step on the existing hub tick. It considers Green and Yellow form entries with saved video and audio verification and sends via the existing Green / Yellow Instantly campaign. Provider history, protected contacts and the existing atomic import claim still apply. Up to one candidate is considered per tick. An accepted import and an active campaign are separate from a confirmed email send. Check the `reddit_auto_outreach` step, import activity and Instantly contact timestamps. Set the flag to false to stop new automatic imports. Contacts already accepted by Instantly follow the campaign's controls.
+
+## Continuous Reddit form review
+
+The existing minute scheduler checks for new form rows and claims media jobs automatically. Old temporary run settings are normalized to always-on at the next tick. A finished video and audio assessment is saved as reviewed without owner approval. Missing media remains blocked with a reason. Existing hourly and media-provider limits still apply. The queue idles until another application arrives.
