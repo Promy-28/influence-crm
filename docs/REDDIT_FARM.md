@@ -61,3 +61,9 @@ Limits: texts are 1-500 characters, English, no link, mention, earnings figure o
 Page: Threads, tab "Постинг" shows the last 14 days (state, queries, sources, posts with FARM state, skip reasons) and "Собрать партию сейчас", which asks for confirmation and runs one step with the time gate lifted.
 
 Turn off: set `content_batch_enabled` to false. Rollback: `select cron.unschedule('content-batch')`; posts already submitted must be managed in FARM.
+
+## Optional direct Reddit posting
+
+The existing five-minute Hub tick also checks the three-day schedule for the approved hiring text. This route uses the Reddit Data API independently of FARM. It preserves the form link and activates only with `REDDIT_AUTOPUBLISH_ENABLED=true` and an approved Reddit OAuth application, a posting account's refresh token with `submit` scope, and the required Reddit user agent. Store credentials server-side in Vercel. Set `REDDIT_POST_FLAIR_IDS` to a JSON map from community name to its actual Hiring flair UUID, only for communities where automated recruiting posts at this cadence are permitted.
+
+After the provider returns a post link, the next submission to that community is due 72 hours later. A failed or uncertain submission pauses that community for reconciliation in Reddit. Inspect the tick and `_reddit_autopost:<subreddit>` record. Reconcile a post from its account history before clearing any claim. Disable `REDDIT_AUTOPUBLISH_ENABLED` and redeploy to stop future submissions.
