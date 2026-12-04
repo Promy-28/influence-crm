@@ -5,6 +5,7 @@ import { getSettings, setSetting } from "./settings";
 import { getRun } from "./apify";
 import { finishRun, resolveBioLinks, scoreCreators, startDiscovery } from "./sourcing";
 import { mailboxHealth, pushLeads, syncAnalytics, syncArms } from "./instantly";
+import { sendApifyAutopilot } from "./draft-workspace";
 import { retryUnlabeled, sendDue } from "./replies";
 import { digest, pingEvent } from "./notify";
 import { monthSpend } from "./sourcing";
@@ -20,6 +21,7 @@ export async function tick() {
     try { out[name] = await fn(); } catch (e) { out[name] = String(e).slice(0, 200); await log("tick_failed", `${name}: ${String(e).slice(0, 250)}`, null, null, "Автоматика"); }
   };
 
+  await step("apify_auto_replies", sendApifyAutopilot);
   await step("stale_runs", async () => {
     const { data } = await db.from("runs").select("id,apify_run_id,started_at").eq("status", "running").lt("started_at", new Date(Date.now() - 15 * 6e4).toISOString());
     let n = 0;
