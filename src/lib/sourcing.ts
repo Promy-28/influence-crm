@@ -14,7 +14,7 @@ export async function monthSpend() {
 }
 
 // Rough per-run caps: discovery at ~$2–5 per 1000 rows, profiles at ~$3 per 1000.
-const capFor = (rows: number) => Math.max(1, Math.ceil((rows / 1000) * 6 * 100) / 100);
+const capFor = (rows: number) => Math.max(0.5, Math.ceil((rows / 1000) * 6 * 100) / 100);
 
 // Picks queries to run: never-run first, then the ones whose creators get approved, then the longest-rested.
 async function pickQueries(platform: string, n: number) {
