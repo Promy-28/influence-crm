@@ -19,10 +19,10 @@ export function creatorRateQuotes(body: string) {
         const after = evidence.slice(offset + match[0].length, offset + match[0].length + 90);
         const opening = before.split(/[.!?]\s+/).at(-1) || '';
         const proposal = /\b(?:meet (?:me|you)(?: halfway)? at|would)$/.test(opening.trim().toLowerCase()) && /\b(?:for|work within)\b/i.test(after.slice(0,55));
-        if (/\b(?:don['’]t remember putting|initially discussed|rate mentioned|earn(?:s|ings)?(?: from)?|products? cost)\s*$/i.test(opening) || /^\s*(?:is cutting it|for the full set is below|doesn['’]t work|offer\b)/i.test(after)) continue;
+        if (/\b(?:don['’]t remember putting|initially discussed|rate mentioned|earn(?:s|ings)?(?: from)?|products? cost)\s*$/i.test(opening) || /^\s*(?:is cutting it|for the full set is below|doesn['’]t work|offer\b|initially discussed|rate mentioned)/i.test(after)) continue;
         if (!proposal && /^[^.!?]*\?/.test(after) && !/(?:my|our)\b[^.?!]{0,60}\b(?:rate|minimum|fee)\b/i.test(opening)) continue;
         if (!proposal && !/\b(?:rate|rates|charge|fee|quoted?|total|minimum|starting|starts?|range|less than|for \d+|for this deliverable|full set|paid test|ads usage|probably)\b|[:=]\s*$/i.test(opening) && !/^\s*(?:USD|CAD|AUD|EUR|GBP)?\s*(?:rate|would be reasonable)\b/i.test(after) &&
-            !/^\s*(?:per|for|\/|a video)\b/i.test(after) && evidence!==match[0]) continue;
+            !/^\s*(?:-?per|for|\/|a video)\b/i.test(after) && evidence!==match[0]) continue;
         if (/\b(?:your|platform|typical)\s+(?:rates?|budget)\b[^.?!]{0,60}$/i.test(before) &&
             !/\b(?:my|our)\b[^.?!]{0,70}\b(?:rate|fee|minimum)\b/i.test(before)) continue;
         const token = (match[1] || match[4]).toUpperCase();
@@ -33,7 +33,7 @@ export function creatorRateQuotes(body: string) {
         let scope: QuoteScope = 'Уточнить объём';
         if (/\b(?:43\s+(?:(?:short|raw)\s+)*(?:video\s+)?clips?)\b/i.test(opening + after.split(/[.!?]/)[0])) scope = '43 клипа';
         else if (/\b(?:perpetual usage|full buyout|ads usage|posted on (?:my|her|our) (?:own )?(?:account|socials))\b/i.test(nearby)) scope = 'Публикация / права';
-        else if (/^\s*(?:per|a|for (?:one|1))\s+(?:(?:short-form|ugc)\s+)*video\b/i.test(after)) scope = 'За ролик';
+        else if (/^\s*(?:-?per|a|for (?:one|1))[\s-]+(?:(?:short-form|ugc)\s+)*video\b/i.test(after)) scope = 'За ролик';
         else if (/\b(?:full set|full package|complete package)\b/i.test(nearby) || /^\s*for\s+[2-9]\d*\b/i.test(after) || /\b(?:\d+\s+videos?\s*[:=]|package\b|deliverable\b)/i.test(before)) scope = 'Пакет';
         const qualifier = /\b(?:starting|starts?|minimum|less than)\b/i.test(before.slice(-60)) ? 'От' : 'Названо';
         quotes.push({value, code, scope, qualifier, evidence: evidence.slice(Math.max(0,offset-100),offset+150)});
