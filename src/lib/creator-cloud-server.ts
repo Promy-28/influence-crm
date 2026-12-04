@@ -152,7 +152,7 @@ async function discover(c:any,j:any){
 }
 async function persistCloudAssessment(c:any,j:any,assessment:any,source:string,parentUrl:string|null,result:any){
  const instagramPost=parentUrl&&/^https:\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(?:reel|p|tv)\/[\w-]+\/?$/i.test(parentUrl);
- const payload={...c.payload,assessment,autonomousReview:{assessment,fingerprint:j.fingerprint,source,parentUrl,postUrl:tiktokPlayer(parentUrl)||instagramPost?parentUrl:null,at:assessment.at},reviewSourceFingerprint:j.fingerprint,reviewStatus:'awaiting_owner',mediaEvidence:result};
+ const payload={...c.payload,assessment,autonomousReview:{assessment,fingerprint:j.fingerprint,source,parentUrl,postUrl:tiktokPlayer(parentUrl)||instagramPost?parentUrl:null,at:assessment.at},reviewSourceFingerprint:j.fingerprint,reviewStatus:'reviewed',mediaEvidence:result};
  const {data,error}=await db.from('reddit_creator_directory').update({payload,review_pending:false,updated_at:assessment.at}).eq('id',c.id).eq('updated_at',c.updated_at).select('id');
  if(error||!data?.length)throw Error('SOURCE_CHANGED_RESULT_NOT_APPLIED');
 }
@@ -270,6 +270,9 @@ async function useAvailableMediaBudget(){
 }
 
 export async function runCloudQueue(){
+ // New form submissions must be picked up even after an older temporary run expires.
+ await db.from('creator_cloud_control').update({enabled:true,until_at:null})
+  .eq('id',true).or('enabled.eq.false,until_at.not.is.null');
  try{await refreshFormIntake()}catch{console.error('creator_cloud_form_sync_failed')}
  try{await enqueueUnreviewedCreators()}catch{console.error('creator_cloud_enqueue_failed')}
  // Resume file preparation without waiting ten minutes or reuploading the video.

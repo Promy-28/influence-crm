@@ -19,7 +19,7 @@ export function mergeDirectoryPayload(existing:any,incoming:any){
  const cloud=existing?.autonomousReview;
  if(existing?.sheetSnapshot){Object.assign(merged,existing.sheetSnapshot);merged.sheetSnapshot=existing.sheetSnapshot}
  if(cloud?.fingerprint&&cloud.fingerprint===merged.sourceFingerprint){
-  Object.assign(merged,{assessment:cloud.assessment,autonomousReview:cloud,mediaEvidence:existing.mediaEvidence,reviewStatus:existing.reviewStatus==='already_in_instantly'?'already_in_instantly':'awaiting_owner',reviewSourceFingerprint:cloud.fingerprint});
+  Object.assign(merged,{assessment:cloud.assessment,autonomousReview:cloud,mediaEvidence:existing.mediaEvidence,reviewStatus:existing.reviewStatus==='already_in_instantly'?'already_in_instantly':'reviewed',reviewSourceFingerprint:cloud.fingerprint});
  }else if(merged.sourceFingerprint&&incoming?.reviewSourceFingerprint!==merged.sourceFingerprint){
   merged.reviewStatus='pending_review';
  }
