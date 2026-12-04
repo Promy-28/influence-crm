@@ -27,7 +27,6 @@ export function creatorRateQuotes(body: string) {
         const value = Number((match[2] || match[3]).replace(/,/g,''));
         if (!Number.isFinite(value) || value <= 0) continue;
         const nearby = before.slice(-90) + ' ' + after;
-        const opening = before.split(/[.!?]\s+/).at(-1) || '';
         let scope: QuoteScope = 'Уточнить объём';
         if (/\b(?:43\s+(?:(?:short|raw)\s+)*clips?|full set)\b/i.test(opening + after.split(/[.!?]/)[0])) scope = '43 клипа';
         else if (/\b(?:perpetual usage|full buyout|ads usage|posted on (?:my|her|our) (?:own )?(?:account|socials))\b/i.test(nearby)) scope = 'Публикация / права';
