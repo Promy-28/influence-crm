@@ -9,7 +9,7 @@ export type QuoteScope = '43 клипа' | 'За ролик' | 'Пакет' | '�
 export function creatorRateQuotes(body: string) {
   const original = unquotedText({body:{text:body.split(/\s*>\s*(?:On\b|From:)/i)[0]}})
     .split(/\bOn [A-Z][a-z]{2} [0-9][\s\S]{0,160}\bwrote:/i)[0];
-  const quotes: {value: number; code: string; scope: QuoteScope; qualifier: string; evidence: string}[] = [];
+  const quotes: {value: number; code: string; scope: QuoteScope; qualifier: string; evidence: string; refersToFullSet: boolean}[] = [];
   for (const block of original.split(/\n\s*\n/)) {
     for (const line of block.split(/\n(?=(?:[-•] |\d+ ?(?:[-–] ?\d+ )?videos? *[:=]))/i)) {
       const evidence = line.replace(/\s+/g,' ').trim();
@@ -30,13 +30,14 @@ export function creatorRateQuotes(body: string) {
         const value = Number((match[2] || match[3]).replace(/,/g,''));
         if (!Number.isFinite(value) || value <= 0) continue;
         const nearby = before.slice(-90) + ' ' + after;
+        const refersToFullSet = /\b(?:(?:full|complete|entire|whole)\s+(?:set|package|batch)|all\s+(?:the\s+)?(?:clips|deliverables))\b/i.test(opening + ' ' + after.split(/[.!?]/)[0]);
         let scope: QuoteScope = 'Уточнить объём';
         if (/\b(?:43\s+(?:(?:short|raw)\s+)*(?:video\s+)?clips?)\b/i.test(opening + after.split(/[.!?]/)[0])) scope = '43 клипа';
         else if (/\b(?:perpetual usage|full buyout|ads usage|posted on (?:my|her|our) (?:own )?(?:account|socials))\b/i.test(nearby)) scope = 'Публикация / права';
         else if (/^\s*(?:-?per|a|for (?:one|1))[\s-]+(?:(?:short-form|ugc)\s+)*video\b/i.test(after)) scope = 'За ролик';
         else if (/\b(?:full set|full package|complete package)\b/i.test(nearby) || /^\s*for\s+[2-9]\d*\b/i.test(after) || /\b(?:\d+\s+videos?\s*[:=]|package\b|deliverable\b)/i.test(before)) scope = 'Пакет';
         const qualifier = /\b(?:starting|starts?|minimum|less than)\b/i.test(before.slice(-60)) ? 'От' : 'Названо';
-        quotes.push({value, code, scope, qualifier, evidence: evidence.slice(Math.max(0,offset-100),offset+150)});
+        quotes.push({value, code, scope, qualifier, refersToFullSet, evidence: evidence.slice(Math.max(0,offset-100),offset+150)});
       }
     }
   }
