@@ -16,8 +16,9 @@ export function creatorRateQuotes(body: string) {
         const offset = match.index;
         const before = evidence.slice(Math.max(0, offset - 170), offset);
         const after = evidence.slice(offset + match[0].length, offset + match[0].length + 90);
-        if (/^\s*\?/.test(after) && !/(?:my|our)\b[^.?!]{0,60}\b(?:rate|minimum|fee)\b/i.test(before)) continue;
-        if (!/\b(?:rate|rates|charge|fee|quote|total|minimum|budget|starting|starts?|range|less than|for \d+|for this deliverable|full set)\b|[:=]\s*$/i.test(before) &&
+        const opening = before.split(/[.!?]\s+/).at(-1) || '';
+        if (/^[^.!?]*\?/.test(after) && !/(?:my|our)\b[^.?!]{0,60}\b(?:rate|minimum|fee)\b/i.test(opening)) continue;
+        if (!/\b(?:rate|rates|charge|fee|quote|total|minimum|budget|starting|starts?|range|less than|for \d+|for this deliverable|full set|paid test|ads usage)\b|[:=]\s*$/i.test(before) &&
             !/^\s*(?:per|for|\/|a video)\b/i.test(after) && evidence!==match[0]) continue;
         if (/\b(?:your|platform|typical)\s+(?:rates?|budget)\b[^.?!]{0,60}$/i.test(before) &&
             !/\b(?:my|our)\b[^.?!]{0,70}\b(?:rate|fee|minimum)\b/i.test(before)) continue;
@@ -26,10 +27,9 @@ export function creatorRateQuotes(body: string) {
         const value = Number((match[2] || match[3]).replace(/,/g,''));
         if (!Number.isFinite(value) || value <= 0) continue;
         const nearby = before.slice(-90) + ' ' + after;
-        const opening = before.split(/[.!?]\s+/).at(-1) || '';
         let scope: QuoteScope = 'Уточнить объём';
         if (/\b(?:43\s+(?:(?:short|raw)\s+)*clips?|full set)\b/i.test(opening + after.split(/[.!?]/)[0])) scope = '43 клипа';
-        else if (/\b(?:perpetual usage|full buyout|posted on (?:my|her|our) (?:own )?(?:account|socials))\b/i.test(nearby)) scope = 'Публикация / права';
+        else if (/\b(?:perpetual usage|full buyout|ads usage|posted on (?:my|her|our) (?:own )?(?:account|socials))\b/i.test(nearby)) scope = 'Публикация / права';
         else if (/^\s*(?:per|a|for (?:one|1))\s+(?:(?:short-form|ugc)\s+)*video\b/i.test(after)) scope = 'За ролик';
         else if (/^\s*for\s+[2-9]\d*\b/i.test(after) || /\b(?:\d+\s+videos?\s*[:=]|package\b|deliverable\b)/i.test(before)) scope = 'Пакет';
         const qualifier = /\b(?:starting|starts?|minimum|less than)\b/i.test(before.slice(-60)) ? 'От' : 'Названо';
