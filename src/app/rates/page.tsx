@@ -21,7 +21,7 @@ export default async function RatesPage({searchParams}:{searchParams:Promise<{pe
   const fullSet = new Set(rows.filter(row => row.scope === '43 клипа').map(row => row.email)).size;
   const visibleRows = onlyClipSet ? rows.filter(row=>row.scope==='43 клипа') : rows;
   const groups = new Map<string, typeof rows>();
-  for (const row of rows) {
+  for (const row of visibleRows) {
     if (row.scope !== 'За ролик' && row.scope !== '43 клипа') continue;
     const key = row.scope + ' · ' + row.code;
     const group = groups.get(key) || [];
@@ -39,7 +39,7 @@ export default async function RatesPage({searchParams}:{searchParams:Promise<{pe
       <a className="btn" href={'/api/rates/export'+query(weekly,source)}>Скачать CSV</a>
     </div>
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{([undefined,'apify','reddit'] as const).map(key=><a className="btn" key={key||'all'} href={'/rates'+query(weekly,key)} aria-current={source===key?'page':undefined}>{key?rateSourceLabel[key]:'Обе базы'}</a>)}</div>
-    <p><strong>{creators}</strong> креаторов назвали ставки · <a href={'/rates'+query(weekly,source,!onlyClipSet)}>{onlyClipSet?'Показать все объёмы':fullSet+' указали цену за 43 клипа'}</a></p>
+    <p><strong>{creators}</strong> креаторов назвали ставки · <strong>{fullSet}</strong> указали цену за 43 клипа · <a href={'/rates'+query(weekly,source,!onlyClipSet)}>{onlyClipSet?'Все объёмы':'Только 43 клипа'}</a></p>
     <p>Проверено {inbound} входящих · {date.format(new Date(scannedAt))}</p>
     {groups.size>0 && <ul>{Array.from(groups,([group,quotes])=>{
       const values = quotes.map(quote=>quote.value).sort((a,b)=>a-b);
