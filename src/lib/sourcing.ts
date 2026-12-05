@@ -244,7 +244,7 @@ export async function scoreCreators(n = 12) {
       const score = Math.max(0, Math.min(100, Math.round(Number(j.score) || 0)));
       const patch: Record<string, unknown> = { ai_score: score, ai_verdict: j.verdict, ai_us: j.us, ai_english: j.english, ai_reasons: j.reasons, ai_line: noDashes(j.line ?? ""), ai_at: new Date().toISOString() };
       if (j.first_name && /^\p{L}{2,14}$/u.test(j.first_name)) patch.first_name = j.first_name;
-      const hardNo = (s.us_only && j.us === false) || (s.english_only && j.english === false) || j.verdict === "not_creator";
+      const hardNo = (s.us_only && j.us === false) || (s.english_only && j.english === false) || j.verdict === "not_creator" || j.verdict === "influencer";
       if (score <= s.auto_reject_score || hardNo) { patch.review_status = "auto_rejected"; patch.reject_reason = `ai:${j.verdict}${j.us === false ? ",не США" : ""}${j.english === false ? ",не англ" : ""}`; autoR++; }
       else if (s.auto_approve && score >= s.auto_approve_score && j.verdict === "ugc") { patch.review_status = "approved"; patch.reviewed_by = null; patch.reviewed_at = new Date().toISOString(); autoA++; }
       await db.from("creators").update(patch).eq("id", c.id); scored++;
