@@ -65,6 +65,11 @@ export async function tick() {
     });
     // Without the profile check, discovered accounts never become creators: bio, email and fresh posts come from here.
     await step("profiles", async () => {
+      // Don't knock on a closed door every 5 minutes: if today's Apify cap can't fit even the smallest run, wait for the next day.
+      const { data: b } = await db.from("apify_daily_budget").select("reserved_cents").eq("budget_day", nyDay).maybeSingle();
+      const searchDay = s.search_mode === "weekly" && nyDow === Number(s.search_weekday);
+      const capCents = Math.round((searchDay ? s.apify_search_day_cap : s.apify_daily_cap) * 100);
+      if ((b?.reserved_cents ?? 0) + 50 > capCents) return "дневной лимит Apify исчерпан, проверка профилей завтра";
       const res: Record<string, unknown> = {};
       for (const p of s.platforms as ("tiktok" | "instagram")[]) {
         const { count: running } = await db.from("runs").select("id", { count: "exact", head: true }).eq("status", "running").eq("stage", "profile").eq("platform", p);
