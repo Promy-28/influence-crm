@@ -11,6 +11,7 @@ import { sendApifyAutopilot } from "./draft-workspace";
 import { retryUnlabeled, sendDue } from "./replies";
 import { digest, pingEvent } from "./notify";
 import { monthSpend } from "./sourcing";
+import { castingTick } from "./casting";
 
 export const tickToken = () => createHmac("sha256", process.env.SESSION_SECRET!).update("tick").digest("hex").slice(0, 32);
 
@@ -94,6 +95,8 @@ export async function tick() {
       await step("mailboxes", () => mailboxHealth(true));
     }
   }
+  // Casting last: it must never delay outreach steps.
+  await step("casting", castingTick);
   await step("alerts", async () => {
     if (!s.tg_token || !s.tg_chat) return "Telegram не подключён";
     const now = new Date(); const wawDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(now);

@@ -13,7 +13,7 @@ export function baseUrl() {
 async function key() { const k = await getSetting("apify_key"); if (!k) throw new Error("Нет ключа Apify (Настройки)"); return k; }
 
 // Starts an actor run that calls us back when it ends, with a spend cap so one run can't eat the budget.
-export async function startActor(actor: string, input: unknown, runId: string, maxUsd: number, maxItems?: number, automatic = false, opts: { hook?: string; reserve?: "default" | "content" } = {}) {
+export async function startActor(actor: string, input: unknown, runId: string, maxUsd: number, maxItems?: number, automatic = false, opts: { hook?: string; reserve?: "default" | "content" | "casting" } = {}) {
   const cents = Math.min(1000, Math.floor(maxUsd * 100 + 1e-8)); // per run; the daily total is capped in reserve_apify_run
   if (!Number.isSafeInteger(cents) || cents < 50) throw new Error("Недостаточно бюджета Apify для запуска");
   const api = process.env.APIFY_API_URL ?? "https://api.apify.com";
@@ -29,7 +29,9 @@ export async function startActor(actor: string, input: unknown, runId: string, m
     throw new Error("Тариф Apify не поддерживает заданный жёсткий лимит");
   }
   // Keep the reservation even if the HTTP response is lost: Apify may have accepted the run.
-  const { data: reserved, error } = opts.reserve === "content"
+  const { data: reserved, error } = opts.reserve === "casting"
+    ? await db.rpc("reserve_casting_apify_run", { p_run_id: runId, p_cents: cents })
+    : opts.reserve === "content"
     ? await db.rpc("reserve_content_apify_run", { p_run_id: runId, p_cents: cents })
     : await db.rpc("reserve_apify_run", { p_run_id: runId, p_cents: cents, p_automatic: automatic });
   if (error || reserved !== true) throw new Error("Запуск Apify заблокирован бюджетом или расписанием");
