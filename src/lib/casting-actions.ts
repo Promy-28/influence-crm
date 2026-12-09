@@ -30,6 +30,7 @@ export async function castingControl(f: FormData) {
     if (b > 0 && b <= 2000) await setSetting("casting_budget_usd", b);
     if (w >= 0 && w <= 5000) await setSetting("casting_target_women", w);
     if (m >= 0 && m <= 5000) await setSetting("casting_target_men", m);
+    const mf = Number(S(f, "maxf")); if (mf >= 1000 && mf <= 5_000_000) await setSetting("casting_max_followers", mf);
     msg = "Сохранено";
   }
   await log("casting_control", `${a}: ${msg}`.slice(0, 300), null, null, who);
