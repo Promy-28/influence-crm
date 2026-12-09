@@ -49,7 +49,7 @@ async function queryStats(c: string) {
 export async function startCastingDiscover(s: Settings, forced?: CastingQuery) {
   const st = await castingState(s);
   const need: Record<Segment, number> = { blonde_woman: Math.max(0, st.targetWomen - st.women), rugged_man: Math.max(0, st.targetMen - st.men) };
-  const qq = forced ?? pickCastingQuery(castingQueries(s), await queryStats(st.casting), need, s.platforms as string[]);
+  const qq = forced ?? pickCastingQuery(castingQueries(s), await queryStats(st.casting), need, s.platforms as string[], Date.now(), { blonde_woman: st.targetWomen, rugged_man: st.targetMen });
   if (!qq) return { skipped: need.blonde_woman + need.rugged_man === 0 ? "цель набрана" : "все запросы отдыхают" };
   const per = 100;
   const actor = qq.platform === "tiktok" ? s.tiktok_actor : s.ig_discover_actor;
