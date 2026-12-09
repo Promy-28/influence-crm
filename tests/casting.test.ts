@@ -13,6 +13,8 @@ test('rules reject stale, no email, foreign, tiny',()=>{
  assert.equal(castingCheck({...base,bio:'hi'}).reject,'no_email');
  assert.equal(castingCheck({...base,region:'GB'}).reject,'not_us');
  assert.equal(castingCheck({...base,followers:200}).reject,'too_small');
+ assert.equal(castingCheck({...base,followers:120000}).reject,'too_big');
+ assert.equal(castingCheck({...base,followers:120000},200000).reject,null);
 });
 test('discovery prefilter needs email and size',()=>{
  assert.equal(worthCastingProfile(base),true);

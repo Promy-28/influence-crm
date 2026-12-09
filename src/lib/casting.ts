@@ -34,7 +34,7 @@ export async function castingState(s?: Settings) {
   const spent = (runs ?? []).reduce((a, r) => a + (r.status === "running" ? r.reserved_cents / 100 : Number(r.cost_usd || 0)), 0);
   const running = (runs ?? []).filter((r) => r.status === "running");
   const lastFail = (runs ?? []).find((r) => r.status === "failed");
-  return { casting: c, active: !!s.casting_active, women, men, shortlist, queued, waitingLook, noMatch, rules, rejected, spent, budget: Number(s.casting_budget_usd), targetWomen: Number(s.casting_target_women), targetMen: Number(s.casting_target_men), running, lastFail, runs: runs ?? [] };
+  return { casting: c, active: !!s.casting_active, women, men, shortlist, queued, waitingLook, noMatch, rules, rejected, spent, budget: Number(s.casting_budget_usd), targetWomen: Number(s.casting_target_women), targetMen: Number(s.casting_target_men), maxFollowers: Number(s.casting_max_followers), running, lastFail, runs: runs ?? [] };
 }
 
 async function queryStats(c: string) {
@@ -96,9 +96,10 @@ export async function finishCastingRun(runId: string, resource?: { status?: stri
   if (!resource?.defaultDatasetId) { await done({ status: "failed", error: `Статус: ${resource?.status ?? "неизвестно"}` }); await db.from("casting_creators").update({ run_id: null }).eq("run_id", runId); return { failed: true }; }
   const items = await datasetItems(resource.defaultDatasetId);
   const partial = resource.status === "SUCCEEDED" ? null : `Завершён: ${resource.status}, данные частичные`;
+  const s0 = await getSettings();
   if (r.stage === "discover") {
     const rows = r.platform === "tiktok"
-      ? tiktokProfiles(items).filter(worthCastingProfile).map((p) => ({ handle: p.handle, name: p.name ?? null, bio: p.bio ?? null, followers: p.followers ?? null }))
+      ? tiktokProfiles(items).filter((p) => worthCastingProfile(p, Number(s0.casting_max_followers))).map((p) => ({ handle: p.handle, name: p.name ?? null, bio: p.bio ?? null, followers: p.followers ?? null }))
       : igOwners(items).map((o) => ({ handle: o.handle, name: null, bio: null, followers: null }));
     const { data: added } = rows.length ? await db.from("casting_creators").upsert(rows.map((x) => ({ ...x, casting: r.casting, platform: r.platform, profile_url: profileUrl(r.platform, x.handle), query: r.query, segment_hint: r.segment, status: "queued" })), { onConflict: "casting,platform,handle", ignoreDuplicates: true }).select("id") : { data: [] };
     await done({ status: "done", items: items.length, candidates: added?.length ?? 0, error: partial });
@@ -114,7 +115,7 @@ export async function finishCastingRun(runId: string, resource?: { status?: stri
   for (const q of queue ?? []) {
     const p = byHandle.get(q.handle);
     if (!p) { await db.from("casting_creators").update({ status: "rules", reject_reason: "Профиль не найден" }).eq("id", q.id); continue; }
-    const ch = castingCheck(p);
+    const ch = castingCheck(p, Number(s.casting_max_followers));
     const images = castingImages(p);
     const base = { name: p.name ?? null, bio: p.bio ?? null, email: ch.email, followers: p.followers ?? null, avg_views: ch.avg_views, region: p.region ?? null, avatar_url: p.avatar ?? null, last_post_at: ch.last_post_at, images, checked_at: new Date().toISOString() };
     const reject = ch.reject ?? (images.length ? null : "no_images");

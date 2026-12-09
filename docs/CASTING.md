@@ -6,7 +6,7 @@ Nothing here is emailed: rows live only in `casting_creators` and never reach `c
 Pipeline (one bounded step per 5-minute tick, after all outreach steps):
 1. Seeds from the brief are profile-checked first; hashtags they repeat become extra queries (`settings.casting_learned`).
 2. Discovery: one query per run (TikTok hashtag/search or IG hashtag, 100 rows). The segment furthest from its target goes first. Queries with two runs and no match rest a week.
-3. Profile check (`castingCheck`): email, public, posted ≤30 days, 1K–1.5M followers, US, English. No "UGC in bio" rule.
+3. Profile check (`castingCheck`): email, public, posted ≤30 days, 1K–50K followers (settings.casting_max_followers), US, English. No "UGC in bio" rule.
 4. Look check: avatar + up to 4 covers are copied to the private `casting` storage bucket (CDN links expire) and sent once to `model_fast` (gpt-4o-mini, low detail). Match = segment found, age_min ≥ 20, score ≥ 60 (`lookVerdict`).
 
 Budget: own ceiling `settings.casting_budget_usd` (default $250, whole campaign) enforced in `reserve_casting_apify_run`; separate from the outreach day caps but the Apify account limit is shared. After an Apify/budget refusal the tick waits 2 hours.

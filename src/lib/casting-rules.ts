@@ -23,27 +23,27 @@ export const JOI_QUERIES: CastingQuery[] = [
   ...q("tiktok", "hashtag", "blonde_woman", ["beautyugc", "fashionugc", "grwm", "fitnessgirl", "modelugc", "brunette", "makeuplook", "glamugc"]),
   ...q("tiktok", "search", "blonde_woman", ["blonde ugc creator", "ugc creator mom", "blonde lifestyle creator", "day in my life blonde", "ugc model", "brunette ugc creator"]),
   ...q("instagram", "hashtag", "blonde_woman", ["ugccreator", "blondeugc", "ugcmom", "blondegirl", "momcreator", "ugcmodel", "beautyugc", "fashionugc"]),
-  ...q("tiktok", "hashtag", "rugged_man", ["countryboy", "ranchlife", "rednecklife", "bluecollar", "truckdriver", "huntingseason", "cowboylife", "maleugc", "beardlife", "outdoorsman", "farmlife", "lineman"]),
-  ...q("tiktok", "search", "rugged_man", ["country boy", "redneck", "ugc creator men", "trucker life", "blue collar humor"]),
+  ...q("tiktok", "hashtag", "rugged_man", ["countryboy", "ranchlife", "rednecklife", "bluecollar", "truckdriver", "huntingseason", "cowboylife", "maleugc", "beardlife", "outdoorsman", "farmlife", "lineman", "welder", "oilfield", "farmer", "mechaniclife", "constructionlife", "bassfishing", "deerhunting", "cattleranch", "dieseltrucks", "countrymen"]),
+  ...q("tiktok", "search", "rugged_man", ["country boy", "redneck", "ugc creator men", "trucker life", "blue collar humor", "welder life", "farmer life", "oilfield life", "country guy ugc"]),
   ...q("instagram", "hashtag", "rugged_man", ["countryboy", "ranchlife", "bluecollar", "beardedmen", "huntinglife"]),
 ];
 
 // Discovery rows from TikTok carry the author's bio: only accounts with an email in it are worth a paid profile check.
-export function worthCastingProfile(p: Profile) {
+export function worthCastingProfile(p: Profile, maxFollowers = 50_000) {
   if (p.private) return false;
-  if ((p.followers ?? 0) < 1000 || (p.followers ?? 0) > 1_500_000) return false;
+  if ((p.followers ?? 0) < 1000 || (p.followers ?? 0) > maxFollowers) return false;
   if (p.region && p.region.toUpperCase() !== "US") return false;
   return !!(p.business_email || extractEmails(p.bio).length);
 }
 
 export type CastingCheck = { email: string | null; last_post_at: string | null; avg_views: number | null; reject: string | null };
 export const CASTING_REJECT: Record<string, string> = {
-  no_email: "Нет почты", private: "Закрытый аккаунт", stale: "Не постит больше 30 дней", too_small: "Меньше 1K подписчиков", too_big: "Больше 1.5M подписчиков",
+  no_email: "Нет почты", private: "Закрытый аккаунт", stale: "Не постит больше 30 дней", too_small: "Меньше 1K подписчиков", too_big: "Слишком крупный аккаунт (дорого)",
   not_us: "Не из США", not_english: "Пишет не на английском", no_images: "Нет фото для оценки",
 };
 
 // Live US creator with an email. No "UGC in bio" rule: the brief is about the look.
-export function castingCheck(p: Profile): CastingCheck {
+export function castingCheck(p: Profile, maxFollowers = 50_000): CastingCheck {
   const email = (p.business_email ? p.business_email.toLowerCase() : null) ?? extractEmails(p.bio)[0] ?? null;
   const dated = p.posts.filter((x) => x.at);
   const last_post_at = dated[0]?.at ?? null;
@@ -55,7 +55,7 @@ export function castingCheck(p: Profile): CastingCheck {
   else if (p.private) reject = "private";
   else if (daysAgo(last_post_at) > 30) reject = "stale";
   else if ((p.followers ?? 0) < 1000) reject = "too_small";
-  else if ((p.followers ?? 0) > 1_500_000) reject = "too_big";
+  else if ((p.followers ?? 0) > maxFollowers) reject = "too_big";
   else if ((p.region && p.region.toUpperCase() !== "US") || bioCountry(p.bio) === "other") reject = "not_us";
   else if (langs.length >= 2 && langs.filter((l) => l.startsWith("en")).length / langs.length < 0.5) reject = "not_english";
   return { email, last_post_at, avg_views, reject };
