@@ -280,3 +280,17 @@ export async function agreement() {
   const approved = last.filter((r) => r.review_status === "approved");
   return { n: last.length, high: high.length, precision: high.length ? high.filter((r) => r.review_status === "approved").length / high.length : null, coverage: approved.length ? approved.filter((r) => (r.ai_score ?? 0) >= s.auto_approve_score).length / approved.length : null };
 }
+
+// Creators approved without AI scoring (imports, the casting) still get a personal first line and a first name.
+export async function linesForApproved(n = 20) {
+  const { data } = await db.from("creators").select("id,name,handle,bio,first_name").eq("review_status", "approved").is("queued_at", null).is("ai_at", null).not("email", "is", null).order("priority", { ascending: false }).limit(n);
+  let done = 0;
+  await Promise.all((data ?? []).map(async (c) => {
+    try {
+      const j = await aiJson<{ first_name: string | null; line: string }>(`You write the first line of a cold email to a US content creator. Reply JSON {"first_name": string|null, "line": string}. first_name: their real first name if clearly visible in name/handle/bio, else null. line: one friendly sentence in English referencing something specific and real from their bio (no flattery overload, no em dashes, no looks or appearance, max 20 words). Empty string if nothing specific.`, `Name: ${c.name ?? ""}\nHandle: @${c.handle}\nBio: ${(c.bio ?? "").slice(0, 300)}`);
+      await db.from("creators").update({ ai_line: noDashes(j.line ?? ""), first_name: c.first_name ?? j.first_name ?? null, ai_at: new Date().toISOString() }).eq("id", c.id);
+      done++;
+    } catch (e) { console.warn("line_failed", String(e).slice(0, 120)); }
+  }));
+  return { lines: done };
+}
