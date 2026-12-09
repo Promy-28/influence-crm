@@ -80,11 +80,13 @@ export function lookVerdict(l: Look): { status: "match" | "no_match"; segment: S
   return score >= 60 ? { status: "match", segment: l.segment, score } : { status: "no_match", segment: null, score };
 }
 
-// Next search: the segment furthest from its target, then never-run queries, then the best yield, then the longest-rested.
+// Next search: the segment with the largest missing share of its target, then never-run queries, then the best yield, then the longest-rested.
 export type QueryStat = { key: string; runs: number; candidates: number; matches: number; lastAt: number };
 export const queryKey = (x: { platform: string; kind: string; value: string }) => `${x.platform}:${x.kind}:${x.value.toLowerCase()}`;
-export function pickCastingQuery(queries: CastingQuery[], stats: Map<string, QueryStat>, need: Record<Segment, number>, platforms: string[], now = Date.now()) {
-  const order = (Object.keys(need) as Segment[]).filter((s) => need[s] > 0).sort((a, b) => need[b] - need[a]);
+export function pickCastingQuery(queries: CastingQuery[], stats: Map<string, QueryStat>, need: Record<Segment, number>, platforms: string[], now = Date.now(), target?: Record<Segment, number>) {
+  // Share of the target still missing, so both segments fill in parallel.
+  const left = (s: Segment) => need[s] / Math.max(1, target?.[s] ?? need[s]);
+  const order = (Object.keys(need) as Segment[]).filter((s) => need[s] > 0).sort((a, b) => left(b) - left(a) || need[b] - need[a]);
   for (const seg of order) {
     const pool = queries.filter((x) => x.segment === seg && platforms.includes(x.platform)).filter((x) => {
       const st = stats.get(queryKey(x));

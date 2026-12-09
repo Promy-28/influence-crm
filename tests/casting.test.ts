@@ -39,6 +39,7 @@ test('query pick: furthest segment, fresh first, rests',()=>{
  assert.equal(pickCastingQuery(qs,new Map(),{blonde_woman:10,rugged_man:50},['tiktok'],now)?.value,'b');
  const st=new Map([[queryKey(qs[1]),{key:'',runs:1,candidates:5,matches:2,lastAt:now-3600e3}]]);
  assert.equal(pickCastingQuery(qs,st,{blonde_woman:10,rugged_man:50},['tiktok'],now)?.value,'c');
+ assert.equal(pickCastingQuery(qs,new Map(),{blonde_woman:398,rugged_man:200},['tiktok'],now,{blonde_woman:400,rugged_man:200})?.value,'b');
  assert.equal(pickCastingQuery(qs,new Map(),{blonde_woman:0,rugged_man:0},['tiktok'],now),null);
  assert.equal(pickCastingQuery(qs,new Map(),{blonde_woman:10,rugged_man:0},['instagram'],now),null);
 });
