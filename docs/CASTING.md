@@ -1,6 +1,6 @@
 # Casting (look-based collection)
 
-First brief: **joi** — blonde women ~20–35 and rugged / "redneck" men, US, live, email in bio. 600 total by default (400 / 200).
+First brief: **joi** — attractive, sexy women ~20–35 (any hair color) and rugged / "redneck" men, US, live, email in bio. 600 total by default (400 / 200).
 Nothing here is emailed: rows live only in `casting_creators` and never reach `creators`, Instantly or drafts.
 
 Pipeline (one bounded step per 5-minute tick, after all outreach steps):
@@ -14,4 +14,4 @@ Budget: own ceiling `settings.casting_budget_usd` (default $250, whole campaign)
 UI: `/casting` (tabs, shortlist, CSV export `/api/casting/export?seg=blonde_woman|rugged_man|all[&only=shortlist]`). Pause: `settings.casting_paused_until`; off: `casting_active = ""`.
 Rollback: set `casting_active` to "" (stops all casting work); tables can be dropped without touching outreach data.
 
-Schedule: own pg_cron job `influence_casting` (every 5 min) calls `/api/cron/casting?token=<tick token>`; it is not part of the main tick, so outreach never waits for it.
+Schedule: own pg_cron job `influence_casting` (every minute) calls `/api/cron/casting?token=<tick token>`; it is not part of the main tick, so outreach never waits for it.
