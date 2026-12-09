@@ -124,7 +124,7 @@ export async function pushLeads(limit?: number) {
   const { count: today } = await db.from("events").select("id", { count: "exact", head: true }).eq("type", "queued").gte("at", `${todayUtc}T00:00:00Z`);
   const room = Math.min(limit ?? 1e9, dailyNew(s) - (today ?? 0));
   if (room <= 0) return { skipped: "дневная норма уже в Instantly", today };
-  const { data: ready } = await db.from("creators").select("id,email,first_name,handle,platform,ai_line,ref_code").eq("review_status", "approved").is("queued_at", null).eq("do_not_contact", false).not("email", "is", null).order("ai_score", { ascending: false, nullsFirst: false }).order("created_at").limit(Math.min(room, 80));
+  const { data: ready } = await db.from("creators").select("id,email,first_name,handle,platform,ai_line,ref_code").eq("review_status", "approved").is("queued_at", null).eq("do_not_contact", false).not("email", "is", null).not("ai_at", "is", null).order("priority", { ascending: false }).order("ai_score", { ascending: false, nullsFirst: false }).order("created_at").limit(Math.min(room, 80));
   if (!ready?.length) return { skipped: "нет одобренных креаторов" };
   const arms = await activeArms();
   for (const a of arms) if (!a.inst_campaign_id) a.inst_campaign_id = await ensureCampaign(a.id, s);

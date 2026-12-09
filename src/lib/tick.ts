@@ -5,7 +5,7 @@ import { createHmac } from "node:crypto";
 import { db, log } from "./db";
 import { getSettings, setSetting } from "./settings";
 import { getRun } from "./apify";
-import { finishRun, pipelineState, resolveBioLinks, scoreCreators, startDiscovery, startProfiles } from "./sourcing";
+import { finishRun, linesForApproved, pipelineState, resolveBioLinks, scoreCreators, startDiscovery, startProfiles } from "./sourcing";
 import { mailboxHealth, pushLeads, syncAnalytics, syncArms } from "./instantly";
 import { sendApifyAutopilot } from "./draft-workspace";
 import { retryUnlabeled, sendDue } from "./replies";
@@ -86,6 +86,7 @@ export async function tick() {
   if (s.openai_key) await step("score", () => scoreCreators(16));
   if (s.instantly_key) {
     await step("sync_arms", () => syncArms());
+    if (s.openai_key) await step("lines", () => linesForApproved(12));
     await step("push", () => pushLeads());
     await step("autopilot", () => sendDue());
     await step("relabel", () => retryUnlabeled());
