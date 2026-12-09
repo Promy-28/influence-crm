@@ -5,7 +5,7 @@ import type { Profile } from "./normalize.ts";
 export type Segment = "blonde_woman" | "rugged_man";
 export type CastingQuery = { platform: "tiktok" | "instagram"; kind: "hashtag" | "search"; value: string; segment: Segment };
 
-export const SEGMENT_TEXT: Record<Segment, string> = { blonde_woman: "Девушки · блондинки 20–35", rugged_man: "Брутальные мужчины" };
+export const SEGMENT_TEXT: Record<Segment, string> = { blonde_woman: "Красивые девушки 20–35", rugged_man: "Брутальные мужчины" };
 
 // Seeds from the brief: checked first, and their hashtags feed the search.
 export const JOI_SEEDS: { platform: "tiktok" | "instagram"; handle: string; segment: Segment }[] = [
@@ -20,8 +20,9 @@ export const JOI_SEEDS: { platform: "tiktok" | "instagram"; handle: string; segm
 const q = (platform: "tiktok" | "instagram", kind: "hashtag" | "search", segment: Segment, values: string[]) => values.map((value) => ({ platform, kind, value, segment }));
 export const JOI_QUERIES: CastingQuery[] = [
   ...q("tiktok", "hashtag", "blonde_woman", ["ugccreator", "blondeugc", "ugcgirl", "momugc", "ugcmom", "blondehair", "lifestylecreator", "ugccommunity", "girlnextdoor", "southernmom"]),
-  ...q("tiktok", "search", "blonde_woman", ["blonde ugc creator", "ugc creator mom", "blonde lifestyle creator", "day in my life blonde"]),
-  ...q("instagram", "hashtag", "blonde_woman", ["ugccreator", "blondeugc", "ugcmom", "blondegirl", "momcreator"]),
+  ...q("tiktok", "hashtag", "blonde_woman", ["beautyugc", "fashionugc", "grwm", "fitnessgirl", "modelugc", "brunette", "makeuplook", "glamugc"]),
+  ...q("tiktok", "search", "blonde_woman", ["blonde ugc creator", "ugc creator mom", "blonde lifestyle creator", "day in my life blonde", "ugc model", "brunette ugc creator"]),
+  ...q("instagram", "hashtag", "blonde_woman", ["ugccreator", "blondeugc", "ugcmom", "blondegirl", "momcreator", "ugcmodel", "beautyugc", "fashionugc"]),
   ...q("tiktok", "hashtag", "rugged_man", ["countryboy", "ranchlife", "rednecklife", "bluecollar", "truckdriver", "huntingseason", "cowboylife", "maleugc", "beardlife", "outdoorsman", "farmlife", "lineman"]),
   ...q("tiktok", "search", "rugged_man", ["country boy", "redneck", "ugc creator men", "trucker life", "blue collar humor"]),
   ...q("instagram", "hashtag", "rugged_man", ["countryboy", "ranchlife", "bluecollar", "beardedmen", "huntinglife"]),
