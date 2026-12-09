@@ -215,7 +215,7 @@ export async function castingTick() {
       if (discovering < 2 && st.queued < 120 && st.waitingLook < 80) out.discover = await startCastingDiscover(s).catch((e) => String(e).slice(0, 160));
     }
   }
-  out.look = await castingLook(4);
+  out.look = await castingLook(8);
   return out;
 }
 
