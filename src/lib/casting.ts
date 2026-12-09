@@ -71,9 +71,9 @@ export async function startCastingProfiles(platform: "tiktok" | "instagram", s: 
   if (!list.length) return { skipped: "очередь пуста" };
   const actor = platform === "tiktok" ? s.tiktok_actor : s.ig_profile_actor;
   const input = platform === "tiktok"
-    ? { profiles: list, resultsPerPage: 6, profileSorting: "latest", profileScrapeSections: ["videos"], excludePinnedPosts: true, shouldDownloadVideos: false, shouldDownloadCovers: false, shouldDownloadSubtitles: false, shouldDownloadSlideshowImages: false, shouldDownloadAvatars: false }
+    ? { profiles: list, resultsPerPage: 4, profileSorting: "latest", profileScrapeSections: ["videos"], excludePinnedPosts: true, shouldDownloadVideos: false, shouldDownloadCovers: false, shouldDownloadSubtitles: false, shouldDownloadSlideshowImages: false, shouldDownloadAvatars: false }
     : { usernames: list };
-  const rows = platform === "tiktok" ? list.length * 6 : list.length;
+  const rows = platform === "tiktok" ? list.length * 4 : list.length;
   const { data: run } = await db.from("casting_runs").insert({ casting: c, platform, stage: "profile", actor, input }).select("id").single();
   await db.from("casting_creators").update({ run_id: run!.id }).eq("casting", c).eq("platform", platform).in("handle", list);
   try {
