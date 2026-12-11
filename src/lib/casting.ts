@@ -222,3 +222,31 @@ export async function castingTick() {
 }
 
 export async function castingLog(text: string) { await log("casting", text, null, null, "Кастинг"); }
+
+// Casting creators get the brand's own campaign (e.g. the Joi AI letters), not the generic Promy arms.
+// Creators already emailed by an arm stay there. Moves 20 per run, leads are never emailed twice.
+export async function moveCastingToCampaigns() {
+  const s = await getSettings();
+  const women = String(s.casting_campaign_women || ""), men = String(s.casting_campaign_men || "");
+  if (!s.instantly_key || !women || !men) return "кампании кастинга не заданы";
+  const { inst } = await import("./instantly");
+  const { guessFirstName } = await import("./text");
+  const { data: arms } = await db.from("arms").select("inst_campaign_id").not("inst_campaign_id", "is", null);
+  const armIds = (arms ?? []).map((a) => a.inst_campaign_id as string);
+  const { data: rows } = await db.from("creators").select("id,email,name,handle,platform,first_name,notes,inst_lead_id,inst_campaign_id")
+    .eq("source", "casting:joi").eq("do_not_contact", false).is("first_sent_at", null).in("inst_campaign_id", ["move:joi", ...armIds]).limit(20);
+  let moved = 0, skipped = 0;
+  for (const c of rows ?? []) {
+    const { count: sent } = await db.from("events").select("id", { count: "exact", head: true }).eq("creator_id", c.id).eq("type", "sent");
+    if (sent) { if (c.inst_campaign_id === "move:joi") await db.from("creators").update({ inst_campaign_id: null }).eq("id", c.id); continue; } // already got the arm's letter: it stays there
+    if (c.inst_lead_id) { await inst(`/api/v2/leads/${c.inst_lead_id}`, { method: "DELETE" }).catch(() => undefined); await db.from("events").delete().eq("creator_id", c.id).eq("type", "queued"); }
+    const campaign = /rugged_man/.test(c.notes ?? "") ? men : women;
+    const first = c.first_name ?? guessFirstName(c.name, c.handle) ?? "there";
+    const lead = await inst<{ id?: string }>("/api/v2/leads", { method: "POST", body: JSON.stringify({ campaign, email: c.email, first_name: first, custom_variables: { handle: c.handle, platform: c.platform }, skip_if_in_workspace: true }) }).catch((e) => ({ error: String(e) } as { id?: string; error?: string }));
+    if (!lead.id) { await db.from("creators").update({ do_not_contact: true, inst_campaign_id: null, notes: `${c.notes ?? ""} · Не перенесён в кампанию: ${String((lead as { error?: string }).error ?? "уже есть в Instantly").slice(0, 120)}` }).eq("id", c.id); skipped++; continue; }
+    await db.from("creators").update({ inst_campaign_id: campaign, inst_lead_id: lead.id, arm_id: null, first_name: first, queued_at: new Date().toISOString() }).eq("id", c.id);
+    moved++;
+  }
+  if (moved || skipped) await log("casting_moved", `Кастинг → кампании бренда: ${moved} перенесено, ${skipped} пропущено`, null, null, "Кастинг");
+  return { moved, skipped };
+}
