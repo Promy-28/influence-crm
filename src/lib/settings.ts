@@ -41,7 +41,7 @@ Rules: never promise a specific income. Never invent brands, numbers or open bri
   // Daily Threads content batch
   content_batch_enabled: false, content_batch_hour_ny: 6, threads_actor: "aurelix~threads-scraper", threads_sheet_csv_url: "", content_apify_cents: 50, content_cron_url: "",
   // Casting (look-based collection, never emailed). "" = off.
-  casting_active: "joi", casting_budget_usd: 250, casting_target_women: 400, casting_target_men: 200, casting_max_followers: 50000, casting_learned: [] as string[], casting_paused_until: "",
+  casting_active: "joi", casting_budget_usd: 250, casting_target_women: 400, casting_target_men: 200, casting_max_followers: 50000, casting_campaign_women: "", casting_campaign_men: "", casting_learned: [] as string[], casting_paused_until: "",
   // System
   cron_url: "", last_tick_at: "", last_analytics_at: "", subject_ideas: [] as string[], webhook_url: "",
   instantly_snapshot: null as null | { at: string; campaigns: { id: string; name: string; status: number; steps: { subject: string; body: string }[]; sent: number; opened: number; replied: number; leads: number; bounced: number }[] },
