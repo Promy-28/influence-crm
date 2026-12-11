@@ -40,3 +40,14 @@ export async function moveCastingToJoi(chunk = 60) {
   await log("casting_to_joi", `Кастинг → Joi: перенесено ${out.moved}, уже получили письмо ${out.kept_contacted}, в чужой кампании ${out.kept_other_campaign}, ошибок ${out.failed}, осталось ${out.left}`, null, null, "Кастинг");
   return out;
 }
+
+// Owner request (11.12): alex.t and diana also send the Joi AI letter to women.
+export async function addJoiWomenBoxes(extra = ["alex.t@joinpromy.co", "diana@joinpromy.co"]) {
+  const id = JOI_CAMPAIGNS.blonde_woman;
+  const c = await inst<{ email_list?: string[]; daily_limit?: number }>(`/api/v2/campaigns/${id}`);
+  const list = [...new Set([...(c.email_list ?? []), ...extra])];
+  const daily_limit = Math.max(Number(c.daily_limit) || 0, list.length * 30);
+  await inst(`/api/v2/campaigns/${id}`, { method: "PATCH", body: JSON.stringify({ email_list: list, daily_limit }) });
+  await log("casting_to_joi", `Joi AI Paid UGC: ящики ${list.join(", ")}, лимит ${daily_limit}/день`, null, null, "Кастинг");
+  return { email_list: list, daily_limit, before: { email_list: c.email_list, daily_limit: c.daily_limit } };
+}
