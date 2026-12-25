@@ -15,3 +15,6 @@ UI: `/casting` (tabs, shortlist, CSV export `/api/casting/export?seg=blonde_woma
 Rollback: set `casting_active` to "" (stops all casting work); tables can be dropped without touching outreach data.
 
 Schedule: own pg_cron job `influence_casting` (every minute) calls `/api/cron/casting?token=<tick token>`; it is not part of the main tick, so outreach never waits for it.
+
+## Outreach Apify spend (Dec 25)
+`reserve_apify_run` now also refuses any run once this month's real outreach run cost (`runs.cost_usd`, running runs counted at $3) plus the new run would pass `settings.apify_month_budget`. Search runs on `search_weekday` and optional `search_weekday2` (-1 = none). The tick writes `settings.tick_progress` before each step and logs `tick_slow` for steps over 15 s.

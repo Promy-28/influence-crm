@@ -11,6 +11,7 @@ import { sendApifyAutopilot } from "./draft-workspace";
 import { retryUnlabeled, sendDue } from "./replies";
 import { digest, pingEvent } from "./notify";
 import { monthSpend } from "./sourcing";
+import { searchDays } from "./settings";
 
 export const tickToken = () => createHmac("sha256", process.env.SESSION_SECRET!).update("tick").digest("hex").slice(0, 32);
 
@@ -20,7 +21,10 @@ export async function tick() {
   const s = await getSettings();
   const step = async (name: string, fn: () => Promise<unknown>) => {
     if (Date.now() - t0 > 45000) { out[name] = "отложено"; return; }
-    try { out[name] = await fn(); } catch (e) { out[name] = String(e).slice(0, 200); await log("tick_failed", `${name}: ${String(e).slice(0, 250)}`, null, null, "Автоматика"); }
+    // Trace which step is running, so a tick cut off by the 60s limit shows where it hung.
+    await setSetting("tick_progress", { step: name, at: new Date().toISOString(), since_start_ms: Date.now() - t0 }).catch(() => undefined);
+    const s0 = Date.now();
+    try { out[name] = await fn(); if (Date.now() - s0 > 15000) await log("tick_slow", `${name}: ${Math.round((Date.now() - s0) / 1000)}с`, null, null, "Автоматика"); } catch (e) { out[name] = String(e).slice(0, 200); await log("tick_failed", `${name}: ${String(e).slice(0, 250)}`, null, null, "Автоматика"); }
   };
 
   await step("apify_auto_replies", sendApifyAutopilot);
@@ -44,9 +48,12 @@ export async function tick() {
     const nyDow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(new Date()));
     await step("discover", async () => {
       if (s.search_mode === "weekly") {
-        if (nyDow !== Number(s.search_weekday)) return "поиск раз в неделю, сегодня не день поиска";
+        const days = searchDays(s);
+        if (!days.includes(nyDow)) return "сегодня не день поиска";
         const st = await pipelineState(s);
-        const target = (s.send_weekends ? 7 : 5) + 1;
+        // Enough creators to last until the next search day, plus one.
+        const next = days.map((d) => ((d - nyDow + 7) % 7) || 7).sort((a, b) => a - b)[0];
+        const target = Math.min(next, s.send_weekends ? 7 : 5) + 1;
         if (st.daysCovered >= target || st.inQueue > s.profile_batch * 2) return { enough: Math.round(st.daysCovered * 10) / 10, target };
         const { data: running } = await db.from("runs").select("platform").eq("status", "running").eq("stage", "discover");
         const busy = new Set((running ?? []).map((r) => r.platform));
@@ -67,7 +74,7 @@ export async function tick() {
     await step("profiles", async () => {
       // Don't knock on a closed door every 5 minutes: if today's Apify cap can't fit even the smallest run, wait for the next day.
       const { data: b } = await db.from("apify_daily_budget").select("reserved_cents").eq("budget_day", nyDay).maybeSingle();
-      const searchDay = s.search_mode === "weekly" && nyDow === Number(s.search_weekday);
+      const searchDay = s.search_mode === "weekly" && searchDays(s).includes(nyDow);
       const capCents = Math.round((searchDay ? s.apify_search_day_cap : s.apify_daily_cap) * 100);
       if ((b?.reserved_cents ?? 0) + 50 > capCents) return "дневной лимит Apify исчерпан, проверка профилей завтра";
       const res: Record<string, unknown> = {};
