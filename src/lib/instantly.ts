@@ -259,7 +259,7 @@ export async function syncAnalytics(budgetMs = 25000) {
       if (!j?.next_starting_after) break; after = j.next_starting_after;
     }
   }
-  await setSetting("analytics_cursor", null);
+  await db.from("settings").delete().eq("key", "analytics_cursor");
   await setSetting("last_analytics_at", new Date().toISOString());
   return { arms: arms?.length ?? 0, fixed };
 }
