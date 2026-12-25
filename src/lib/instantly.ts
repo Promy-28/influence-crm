@@ -224,17 +224,31 @@ export async function removeLead(creatorId: string) {
 }
 
 // Hourly: Instantly's own totals per arm, and a per-lead backfill for anything a lost webhook missed.
-export async function syncAnalytics() {
-  const { data: arms } = await db.from("arms").select("id,inst_campaign_id").not("inst_campaign_id", "is", null).neq("status", "archived");
+export async function syncAnalytics(budgetMs = 25000) {
+  // Pages through every lead of every arm; with thousands of leads this outgrew one 60s tick and killed it.
+  // Now: one DB query per page, a time budget, and a cursor so the next tick continues where this one stopped.
+  const t0 = Date.now();
+  const { data: arms } = await db.from("arms").select("id,inst_campaign_id").not("inst_campaign_id", "is", null).neq("status", "archived").order("id");
+  const s = await getSettings();
+  const cur = (s.analytics_cursor ?? null) as { arm: number; after: string } | null;
   let fixed = 0;
-  for (const a of arms ?? []) {
-    const st = await inst<Record<string, number>[]>(`/api/v2/campaigns/analytics?id=${a.inst_campaign_id}`).catch(() => null);
-    if (st?.[0]) await db.from("arms").update({ inst_stats: st[0], stats_at: new Date().toISOString() }).eq("id", a.id);
-    let after = "";
-    for (let page = 0; page < 20; page++) {
-      const j = await inst<{ items?: { email: string; email_open_count?: number; email_reply_count?: number; email_click_count?: number; status?: number; timestamp_last_open?: string; timestamp_last_reply?: string; timestamp_last_contact?: string }[]; next_starting_after?: string }>("/api/v2/leads/list", { method: "POST", body: JSON.stringify({ campaign: a.inst_campaign_id, limit: 100, ...(after ? { starting_after: after } : {}) }) }).catch(() => null);
-      for (const l of j?.items ?? []) {
-        const { data: c } = await db.from("creators").select("id,first_sent_at,opened_at,replied_at,bounced_at,arm_id,queued_at").ilike("email", l.email).maybeSingle(); if (!c || !c.queued_at) continue;
+  for (let ai = cur?.arm ?? 0; ai < (arms ?? []).length; ai++) {
+    const a = arms![ai];
+    let after = cur && cur.arm === ai ? cur.after : "";
+    if (!after) {
+      const st = await inst<Record<string, number>[]>(`/api/v2/campaigns/analytics?id=${a.inst_campaign_id}`).catch(() => null);
+      if (st?.[0]) await db.from("arms").update({ inst_stats: st[0], stats_at: new Date().toISOString() }).eq("id", a.id);
+    }
+    for (let page = 0; page < 50; page++) {
+      if (Date.now() - t0 > budgetMs) { await setSetting("analytics_cursor", { arm: ai, after }); return { arms: arms?.length ?? 0, fixed, paused: true }; }
+      const j = await inst<{ items?: { email: string; email_open_count?: number; email_reply_count?: number; status?: number; timestamp_last_open?: string; timestamp_last_reply?: string; timestamp_last_contact?: string }[]; next_starting_after?: string }>("/api/v2/leads/list", { method: "POST", body: JSON.stringify({ campaign: a.inst_campaign_id, limit: 100, ...(after ? { starting_after: after } : {}) }) }).catch(() => null);
+      const items = j?.items ?? [];
+      const emails = [...new Set(items.map((l) => l.email.toLowerCase()))];
+      const { data: rows } = emails.length ? await db.from("creators").select("id,email,first_sent_at,opened_at,replied_at,bounced_at,arm_id,queued_at").in("email", emails) : { data: [] };
+      type Row = { id: string; email: string; first_sent_at: string | null; opened_at: string | null; replied_at: string | null; bounced_at: string | null; arm_id: string | null; queued_at: string | null };
+      const byEmail = new Map(((rows ?? []) as Row[]).map((c) => [c.email.toLowerCase(), c]));
+      for (const l of items) {
+        const c = byEmail.get(l.email.toLowerCase()); if (!c || !c.queued_at) continue;
         const patch: Record<string, unknown> = {};
         if (!c.first_sent_at && l.timestamp_last_contact) { patch.first_sent_at = l.timestamp_last_contact; await db.from("events").upsert({ creator_id: c.id, type: "sent", step: 1, arm_id: c.arm_id, at: l.timestamp_last_contact, data: { backfill: true } }, { onConflict: "creator_id,type,step", ignoreDuplicates: true }); }
         if (!c.opened_at && (l.email_open_count ?? 0) > 0) { patch.opened_at = l.timestamp_last_open ?? new Date().toISOString(); await db.from("events").upsert({ creator_id: c.id, type: "opened", step: 1, arm_id: c.arm_id, at: patch.opened_at as string, data: { backfill: true } }, { onConflict: "creator_id,type,step", ignoreDuplicates: true }); }
@@ -245,6 +259,7 @@ export async function syncAnalytics() {
       if (!j?.next_starting_after) break; after = j.next_starting_after;
     }
   }
+  await setSetting("analytics_cursor", null);
   await setSetting("last_analytics_at", new Date().toISOString());
   return { arms: arms?.length ?? 0, fixed };
 }
