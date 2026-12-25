@@ -14,7 +14,7 @@ export const DEFAULTS = {
   auto_approve: false, auto_approve_score: 85, auto_reject_score: 25,
   review_buffer_days: 3,
   // "weekly": one big search on search_weekday (1 = Monday) for a week of sending; "auto": whenever the buffer runs low; "off": only by hand.
-  search_mode: "weekly", search_weekday: 1, apify_daily_cap: 2, apify_search_day_cap: 40,
+  search_mode: "weekly", search_weekday: 1, search_weekday2: 4, tick_progress: null as null | { step: string; at: string; since_start_ms: number }, apify_daily_cap: 2, apify_search_day_cap: 40,
   // Sending
   senders: [] as string[], mailbox_daily: 30, emails_per_lead: 2.6, daily_new_override: 0,
   send_start: "", schedule_tz: "America/Chicago", schedule_from: "09:00", schedule_to: "17:00", send_weekends: false,
@@ -64,3 +64,9 @@ export async function setSetting<K extends Key>(k: K, v: Settings[K]) {
 }
 // How many new creators a day the mailboxes can carry, counting follow-ups.
 export const dailyNew = (s: Settings) => s.daily_new_override > 0 ? s.daily_new_override : Math.floor((Math.max(1, s.senders.length) * s.mailbox_daily) / Math.max(1, s.emails_per_lead));
+
+// Search days (New York weekday numbers, 0 = Sunday). search_weekday2 = -1 means one search a week.
+export function searchDays(s: { search_weekday: unknown; search_weekday2?: unknown }) {
+  const a = Number(s.search_weekday), b = Number(s.search_weekday2 ?? -1);
+  return [...new Set([a, b].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))];
+}

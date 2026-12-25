@@ -134,7 +134,7 @@ export async function pushLeads(limit?: number) {
   const started = Date.now(); let added = 0, skipped = 0;
   for (const [i, c] of ready.entries()) {
     if (Date.now() - started > 40000) break;
-    try{await assertNewOutreach(c.email,(path,body)=>inst('/api/v2'+path,body?{method:'POST',body:JSON.stringify(body)}:{}),()=>localOutreachProtection(c.email));}catch{skipped++;continue;}
+    try{await assertNewOutreach(c.email,(path,body)=>inst('/api/v2'+path,body?{method:'POST',body:JSON.stringify(body)}:{}),()=>localOutreachProtection(c.email));}catch(e){await db.from('creators').update({do_not_contact:true,notes:`Не отправлено: уже писали (${String(e).slice(0,120)})`}).eq('id',c.id);skipped++;continue;}
     const arm = order[i] ?? arms[0];
     const code = c.ref_code ?? refCode();
     const ref_link = s.signup_url.replace("{code}", code);
